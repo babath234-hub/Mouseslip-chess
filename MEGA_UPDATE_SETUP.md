@@ -12,7 +12,7 @@ Before deploying the branch:
 4. Run the query once.
 5. Confirm it completes successfully before merging/deploying the branch.
 
-The migration is additive. It creates the new puzzle, bot-result, collection, analysis and progress tables; adds puzzle-run and custom-background columns; and grants the server-side `service_role` the required table permissions. It does not disable row-level security.
+The migration is additive. It creates the new puzzle, bot-result, collection, analysis and progress tables; adds puzzle-run, custom-background and match-history starting-position columns; and grants the server-side `service_role` the required table permissions. It does not disable row-level security. Custom-position friend games retain their initial board and side to move for replay.
 
 The Render service must continue to use the server-side Supabase secret/service-role key in its environment. Never put that key in browser JavaScript or share it in chat.
 
