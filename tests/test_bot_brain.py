@@ -13,6 +13,8 @@ required = [
     "const depth=level===3?6:(level===4?10:(level===5?12:14));",
     "setoption name UCI_LimitStrength value false",
     "setoption name Skill Level value 20",
+    "if(elo)worker.postMessage(\"setoption name UCI_Elo value \"+elo)",
+    "level===3?2000:null",
     "const alternatives=eligibleSlipDestinations(move.from,move.to,destinations);",
     "await chooseBotSlipDestination(move,alternatives)",
     "async function viewBotReplay(resultId)",
