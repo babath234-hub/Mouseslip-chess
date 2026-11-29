@@ -46,3 +46,29 @@ if 'lastGameResultText=""' not in start_block or 'getElementById("gameStatus")' 
     raise SystemExit("Starting a bot game does not clear the previous result/status.")
 
 print("Bot second-brain tiers, guaranteed eligible slips and result-panel removal verified.")
+
+
+# Detailed move-history eligibility must be recorded by both local and online games.
+app = Path("app.py").read_text(encoding="utf-8")
+history_requirements = [
+    '"destination_eligibility": destination_eligibility',
+    '"status": status',
+    '"reason": reason',
+    'excluded_destinations.append',
+]
+for item in history_requirements:
+    if item not in app:
+        raise SystemExit("Server move history is missing eligibility detail: " + item)
+
+ui_requirements = [
+    "destination_eligibility:destinationEligibility",
+    'Every legal destination considered:',
+    'Eligible alternative',
+    'Excluded',
+    'Intended',
+]
+for item in ui_requirements:
+    if item not in html:
+        raise SystemExit("Move history UI is missing eligibility detail: " + item)
+
+print("Detailed intended, eligible and excluded destination explanations verified.")
