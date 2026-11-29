@@ -36,11 +36,11 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
         return normalise_move(expected) == normalise_move(actual)
 
     def generated_daily_puzzle(day_text):
-        """Build a deterministic daily king-capture puzzle without admin setup.
+        """Build a deterministic daily king-capture puzzle from 48 board variants.
 
-        Eight board symmetries rotate the same verified two-move Mouseslip
-        sequence, so the daily position changes while the solution remains
-        reproducible and uses the real server-side slip eligibility rules.
+        The rook's first intended move has exactly one eligible slip. The
+        opponent king then steps into the rook's rank; the final intended
+        move has one or two eligible slips, only one of which captures it.
         """
         transforms = (
             lambda r, c: (r, c),
@@ -53,9 +53,10 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             lambda r, c: (7 - c, r),
         )
         day_number = datetime.fromisoformat(day_text).date().toordinal()
-        transform = transforms[day_number % len(transforms)]
+        black_file = 2 + (day_number % 6)  # c-file through h-file
+        transform = transforms[(day_number // 6) % len(transforms)]
         board = [["." for _ in range(8)] for _ in range(8)]
-        board[0][7] = "k"
+        board[0][black_file] = "k"
         board[7][0] = "R"
         board[7][4] = "K"
         transformed = [["." for _ in range(8)] for _ in range(8)]
@@ -75,26 +76,28 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 "to": chr(ord("a") + ec) + str(8 - er)
             }
 
+        king_file = chr(ord("a") + black_file)
+        intended_file = chr(ord("a") + black_file - 1)
         solution = [
             {
                 "intended": transformed_move("a1", "a8"),
                 "actual": transformed_move("a1", "a7"),
-                "opponent_reply": transformed_move("h8", "h7")
+                "opponent_reply": transformed_move(king_file + "8", king_file + "7")
             },
             {
-                "intended": transformed_move("a7", "g7"),
-                "actual": transformed_move("a7", "h7")
+                "intended": transformed_move("a7", intended_file + "7"),
+                "actual": transformed_move("a7", king_file + "7")
             }
         ]
         return {
             "puzzle_type": "daily_mouseslip",
             "title": "Daily Mouseslip Puzzle",
-            "description": "Find the two-move king-capture sequence. The first move has one eligible slip; the final move has two possible slip destinations, but only one captures the king.",
+            "description": "Find the two-move king-capture sequence. The first move has one eligible slip; on the final move, only the slip onto the king captures it.",
             "starting_position": transformed,
             "side_to_move": "white",
             "castling_rights": {},
             "solution": solution,
-            "solution_plies": 4,
+            "solution_plies": 3,
             "difficulty": 2,
             "published_date": day_text,
             "is_active": True
