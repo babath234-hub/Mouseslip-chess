@@ -274,6 +274,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <div class="stat-card">Best survival<strong id="megaStatSurvival">0</strong></div>
         </div>
         <p id="megaStatFavourite">Favourite piece: —</p>
+        <h3>Win rates by bot difficulty</h3><div id="megaStatBotRates"></div>
         <h3>Most common slip destinations</h3><div id="megaStatSlipSquares"></div>
         <h3>Most successful opening moves</h3><div id="megaStatOpenings"></div>
         <h3>Personal best games</h3><div id="megaStatBestGames"></div>
@@ -3017,9 +3018,7 @@ async function loadMegaProfileStats(){
         const names={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
         document.getElementById("megaStatFavourite").textContent="Favourite piece: "+(names[data.favourite_piece]||"—");
         const botRates=data.win_rates_by_bot_difficulty||[];
-        document.getElementById("megaStatOpenings").insertAdjacentHTML("beforebegin",
-            "<h3>Win rates by bot difficulty</h3>"+(botRates.map(row=>"<div class='match-card'>Difficulty "+row.difficulty+": "+row.win_rate+"% ("+row.wins+"/"+row.games+")</div>").join("")||"<p>No bot games recorded yet.</p>")
-        );
+        document.getElementById("megaStatBotRates").innerHTML=botRates.map(row=>"<div class='match-card'>Difficulty "+row.difficulty+": "+row.win_rate+"% ("+row.wins+"/"+row.games+")</div>").join("")||"<p>No bot games recorded yet.</p>";
         document.getElementById("megaStatSlipSquares").innerHTML=(data.common_slip_destinations||[]).map(x=>`<div class="match-card">${escapeHTML(x.square)} — ${x.count}</div>`).join("")||"<p>No recorded slips yet.</p>";
         document.getElementById("megaStatOpenings").innerHTML=(data.most_successful_opening_moves||[]).map(x=>`<div class="match-card">${escapeHTML(x.move)} — ${x.wins} win(s) from ${x.games} game(s)</div>`).join("")||"<p>No opening data yet.</p>";
         document.getElementById("megaStatBestGames").innerHTML=(data.personal_best_games||[]).map(x=>`<div class="match-card"><button class="secondary" onclick="viewReplay('${escapeHTML(x.match_id)}')">Open replay</button> — ${x.mouseslips} mouseslip(s)</div>`).join("")||"<p>No winning games recorded yet.</p>";
