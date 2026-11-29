@@ -4351,6 +4351,11 @@ def health():
     })
 
 
+# Register additive routes from the mega-update module after the existing helpers exist.
+from mega_features import create_mega_blueprint
+app.register_blueprint(create_mega_blueprint(supabase, require_player, current_player))
+
+
 if __name__ == "__main__":
     socketio.start_background_task(clock_worker)
     socketio.start_background_task(tournament_scheduler)
