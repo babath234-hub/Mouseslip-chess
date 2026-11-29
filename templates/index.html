@@ -1011,11 +1011,35 @@ async function searchPlayers(){
         `).join("")||"<p>No players found.</p>";
     }catch(error){results.textContent=error.message}
 }
+async function loadCustomization(){
+    if(!currentUser)return;
+    try{
+        const data=await api("/api/player/customization");
+        const saved=data.customization||{};
+        customBoardTheme=saved.board_theme||"classic";
+        customPieceTheme=saved.piece_theme||"classic";
+        customBackgroundTheme=saved.background_theme||"midnight";
+        customBackgroundUrl=saved.background_url||"";
+        const boardSelect=document.getElementById("boardTheme");
+        const pieceSelect=document.getElementById("pieceTheme");
+        const backgroundSelect=document.getElementById("backgroundTheme");
+        const backgroundUrl=document.getElementById("backgroundImageUrl");
+        if(boardSelect)boardSelect.value=customBoardTheme;
+        if(pieceSelect)pieceSelect.value=customPieceTheme;
+        if(backgroundSelect)backgroundSelect.value=customBackgroundTheme;
+        if(backgroundUrl)backgroundUrl.value=customBackgroundUrl;
+        applyBackgroundTheme();
+        renderBoard();
+    }catch(error){
+        console.warn("Could not load saved board customisation:",error);
+    }
+}
 async function loadAccount(){
     try{
         const data=await api("/api/me");
         currentUser=data.player||data.user||null;
         updateAccountUI();
+        if(currentUser)await loadCustomization();
     }catch(_){currentUser=null;updateAccountUI()}
 }
 function updateAccountUI(){
@@ -1243,10 +1267,45 @@ function getLegalMoves(r,c){
     return moves;
 }
 
+function buildLocalDestinationEligibility(start,intended,allDestinations,eligibleDestinations,position,enPassant){
+    const [sr,sc]=start;
+    const [ir,ic]=intended;
+    const piece=position[sr][sc];
+    const type=String(piece||"").toLowerCase();
+    const eligibleKeys=new Set((eligibleDestinations||[]).map(([r,c])=>r+","+c));
+    const intendedKey=ir+","+ic;
+    const all=(allDestinations||[]).map(([r,c])=>{
+        const key=r+","+c;
+        const isIntended=key===intendedKey;
+        const isEligible=eligibleKeys.has(key);
+        const target=position[r][c];
+        const isEnPassant=type==="p"&&enPassant&&r===enPassant[0]&&c===enPassant[1]&&sc!==c&&target===".";
+        const isCapture=target!=="."&&colorOf(target)!==colorOf(piece)||isEnPassant;
+        let reason;
+        if(isIntended){
+            reason="Intended destination: this is the square the player selected.";
+        }else if(isEligible){
+            reason=type==="n"
+                ?"Eligible: the knight move continues in the permitted forward rank direction."
+                :"Eligible: this legal destination is within one square of the intended destination.";
+            if(isCapture)reason+=" This alternative is also a legal capture.";
+        }else{
+            reason=type==="n"
+                ?"Excluded by the knight exception: it moves behind the piece or does not continue in the intended rank direction."
+                :"Excluded: this legal destination is more than one square away from the intended destination.";
+        }
+        return {square:squareName(r,c),status:isIntended?"intended":isEligible?"eligible":"excluded",reason,capture:isCapture};
+    });
+    const eligible=all.filter(item=>item.status==="eligible").map(item=>item.square);
+    const excluded=all.filter(item=>item.status==="excluded").map(item=>({square:item.square,reason:item.reason}));
+    return {all,eligible,excluded};
+}
+
 function applyLocalMove(start,end,promotion="q"){
     const [r,c]=start,[nr,nc]=end,piece=board[r][c];
     if(!piece||piece===".")return;
     const type=piece.toLowerCase(),color=colorOf(piece);
+    const positionBeforeMove=copyBoard(board);
     let captured=board[nr][nc],promotedTo=null;
     const oldEnPassant=localEnPassant;
     localEnPassant=null;
@@ -1280,18 +1339,13 @@ function applyLocalMove(start,end,promotion="q"){
     lastMove={from:start,to:end};
     const intendedSquare=window.lastIntendedSquare||squareName(nr,nc);
     const slipDetails=window.lastSlipDetails||{eligible:[],all:[]};
-    const eligibleNames=(slipDetails.eligible||[]).map(move=>squareName(move[0],move[1]));
-    const allNames=(slipDetails.all||[]).map(move=>squareName(move[0],move[1]));
-    const excludedNames=allNames.filter(square=>square!==intendedSquare&&!eligibleNames.includes(square));
-    const destinationEligibility=(slipDetails.all||[]).map(move=>{
-        const square=squareName(move[0],move[1]);
-        const isIntended=square===intendedSquare;
-        const isEligible=eligibleNames.includes(square);
-        return {square,status:isIntended?"intended":isEligible?"eligible":"excluded",
-            reason:isIntended?"This was the destination you intended; it is not counted as an alternative.":
-                isEligible?(type==="n"?"Eligible: the knight slip continues in the permitted forward rank direction.":"Eligible: this legal square is within one square of the intended destination."):
-                (type==="n"?"Excluded by the knight exception: this square goes behind the piece or does not continue in the intended rank direction.":"Excluded because this legal square is more than one square away from the intended destination.")};
-    });
+    const eligibility=buildLocalDestinationEligibility(
+        start,[Number(intendedSquare[1])?8-Number(intendedSquare[1]):nr,"abcdefgh".indexOf(intendedSquare[0])],
+        slipDetails.all||[],slipDetails.eligible||[],positionBeforeMove,oldEnPassant
+    );
+    const eligibleNames=eligibility.eligible;
+    const excludedNames=eligibility.excluded.map(item=>item.square);
+    const destinationEligibility=eligibility.all;
     gameMoves.push({
         from:squareName(r,c),to:squareName(nr,nc),piece,color,captured,captured_piece:captured,
         promotion:promotedTo,fen_board:copyBoard(board),
@@ -1399,6 +1453,7 @@ function applyBoardTheme(){
         red:["#f4d7d7","#a85b5b"],teal:["#d7eeee","#4f9696"],marble:["#eeeeee","#888888"]
     };
     const theme=themes[customBoardTheme]||themes.classic;
+    // Apply the selected palette to both the live board and replay boards.
     document.querySelectorAll(".square").forEach(square=>{
         square.style.backgroundColor=square.classList.contains("light")?theme[0]:theme[1];
     });
@@ -2522,18 +2577,7 @@ async function loadMyProfile(){
     const details=document.getElementById("profileDetails"),stats=document.getElementById("profileStats");
     details.textContent="Loading profile...";stats.innerHTML="";
     try{
-        const customizationData=await api("/api/player/customization");
-        if(customizationData.customization){
-            customBoardTheme=customizationData.customization.board_theme||"classic";
-            customPieceTheme=customizationData.customization.piece_theme||"classic";
-            customBackgroundTheme=customizationData.customization.background_theme||"midnight";
-            customBackgroundUrl=customizationData.customization.background_url||"";
-            document.getElementById("backgroundImageUrl").value=customBackgroundUrl;
-            document.getElementById("boardTheme").value=customBoardTheme;
-            document.getElementById("pieceTheme").value=customPieceTheme;
-            document.getElementById("backgroundTheme").value=customBackgroundTheme;
-            applyBackgroundTheme();
-        }
+        await loadCustomization();
         const data=await api("/api/profile/"+encodeURIComponent(currentUser.username));
         const megaStats=await api("/api/mega/profile/stats").catch(()=>({}));
         const player=data.profile||data.player||currentUser,statistics=data.stats||player.stats||{};
