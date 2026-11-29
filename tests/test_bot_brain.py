@@ -125,3 +125,23 @@ for item in academy_requirements:
         raise SystemExit("Mouseslip Academy is missing an interactive rule check: " + item)
 
 print("Mouseslip Academy interactive checks cover pawns, captures, castling, promotion, winning and probability.")
+
+
+# Local moves must build their eligibility explanations from the pre-move
+# position, including legal captures, and saved themes must load on login.
+local_history_requirements = [
+    "function buildLocalDestinationEligibility(",
+    "const positionBeforeMove=copyBoard(board)",
+    "buildLocalDestinationEligibility(",
+    "destination_eligibility:destinationEligibility",
+    "Eligible: the knight move continues in the permitted forward rank direction.",
+    "This alternative is also a legal capture.",
+    "async function loadCustomization()",
+    "if(currentUser)await loadCustomization()",
+    "document.querySelectorAll(\".square\").forEach(square=>",
+]
+for item in local_history_requirements:
+    if item not in html:
+        raise SystemExit("Local history/theme regression check missing: " + item)
+
+print("Local pre-move eligibility, capture explanations and login-time theme loading verified.")
