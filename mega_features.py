@@ -791,7 +791,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             ).eq("player_id", player_id).limit(1).execute()
             puzzle_profile = profile_result.data[0] if profile_result.data else {}
             bot_result_rows = supabase.table("mouseslip_bot_game_results").select(
-                "game_mode,bot_difficulty,won,mouseslips,survival_rounds,moves"
+                "game_mode,bot_difficulty,player_color,won,mouseslips,survival_rounds,moves"
             ).eq("player_id", player_id).execute().data or []
             bot_games = len(bot_result_rows)
             bot_wins = sum(1 for row in bot_result_rows if row.get("won"))
@@ -807,7 +807,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                         saved_moves = []
                 own_moves = [
                     move for move in saved_moves
-                    if isinstance(move, dict) and move.get("color") in ("white", "black")
+                    if isinstance(move, dict) and move.get("color") == row.get("player_color")
                 ]
                 if own_moves:
                     first = own_moves[0]
