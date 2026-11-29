@@ -1022,7 +1022,7 @@ function startBotGame(forSurvival=false){
     document.getElementById("gameOpponent").textContent="Bot — Difficulty "+botDifficulty;
     restoreLastGameResult();
     showScreen("gameScreen");renderBoard();startClock();
-    if(botColor==="black")setTimeout(botMove,500);
+    if(currentTurn!==myColor)setTimeout(botMove,500);
 }
 
 // CHESS RULE HELPERS
