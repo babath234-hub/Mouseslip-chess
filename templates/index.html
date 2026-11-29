@@ -2358,16 +2358,16 @@ async function loadMyProfile(){
         document.getElementById("profileDailyStreak").textContent="🔥 Daily streak: "+Number(player.daily_streak||0)+" days · Longest: "+Number(player.longest_daily_streak||0)+" days";
 
         const normalMoves=Number(statistics.normal_moves||0);
-        const mouseslips=Number(statistics.mouseslips||0);
+        const mouseslips=Number(megaStats.total_mouseslips??statistics.mouseslips??0);
         const totalMoves=Number(statistics.total_moves??(normalMoves+mouseslips));
-        const wins=Number(statistics.wins||0);
-        const games=Number(statistics.games_played||0);
+        const wins=Number(megaStats.wins??statistics.wins??0);
+        const games=Number(megaStats.games_played??statistics.games_played??0);
         const winRate=games?((wins/games)*100).toFixed(1)+"%":"0%";
 
         const profileStats=[
             ["Games played",games],
             ["Wins",wins],
-            ["Losses",statistics.losses||0],
+            ["Losses",megaStats.losses??statistics.losses??0],
             ["Win rate",winRate],
             ["Current win streak",statistics.current_win_streak||0],
             ["Longest win streak",statistics.longest_win_streak||0],
