@@ -1065,19 +1065,29 @@ async function viewPublicProfile(username){
             ["Losses",stats.losses||0],["Current win streak",stats.current_win_streak||0],
             ["Longest win streak",stats.longest_win_streak||0],
             ["Mouseslips",stats.mouseslips||0],["Normal moves",stats.normal_moves||0],
-            ["Slipped captures",stats.slipped_captures||0]
+            ["Slipped captures",stats.slipped_captures||0],
+            ["Bot games",stats.bot_games||0],["Overall win rate",(stats.win_rate||0)+"%"],
+            ["Best Survival run",stats.survival_best_round||0]
         ];
+        Object.entries(stats.bot_win_rates||{}).forEach(([difficulty,row])=>{
+            fields.push(["Bot difficulty "+difficulty+" win rate",row.win_rate+"% ("+row.wins+"/"+row.games+")"]);
+        });
         document.getElementById("publicProfileStats").innerHTML=fields.map(([label,value])=>`
             <div class="stat-card">${escapeHTML(label)}<strong>${escapeHTML(value)}</strong></div>
         `).join("");
         document.getElementById("publicProfileAchievements").innerHTML=(data.achievements||[]).map(item=>`
             <div class="badge-card"><strong>${escapeHTML(item.name||item.achievement_name||"Achievement")}</strong></div>
         `).join("")||"<p>No achievements yet.</p>";
-        document.getElementById("publicProfileHistory").innerHTML=(data.history||[]).slice(0,20).map(match=>`
+        const onlineHistory=(data.history||[]).slice(0,20).map(match=>`
             <div class="match-card"><strong>${escapeHTML(match.winner_side||"Unknown")} won</strong>
-            <small>${escapeHTML(match.created_at||"")}</small>
+            <small>${escapeHTML(match.created_at||"")} · Online game</small>
             ${match.match_id?`<button class="secondary" onclick="viewReplay('${escapeHTML(match.match_id)}')">View Replay</button>`:""}</div>
-        `).join("")||"<p>No completed games yet.</p>";
+        `).join("");
+        const botHistory=(data.bot_history||[]).slice(0,20).map(match=>`
+            <div class="match-card"><strong>${match.won?"Won":"Lost"} · ${escapeHTML(match.game_mode||"Bot")} game</strong>
+            <small>Difficulty ${match.bot_difficulty} · ${match.mouseslips||0} mouseslip(s) · ${escapeHTML(match.created_at||"")}</small></div>
+        `).join("");
+        document.getElementById("publicProfileHistory").innerHTML=onlineHistory+botHistory||"<p>No completed games yet.</p>";
         showScreen("publicProfileScreen");
     }catch(error){alert("Could not load profile: "+error.message)}
 }
