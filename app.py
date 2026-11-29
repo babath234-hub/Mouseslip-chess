@@ -1986,9 +1986,9 @@ def make_move(
     if intended_end not in destinations:
         raise ValueError("Your intended destination is not legal.")
 
-    # The browser selects a random eligible slip and sends both squares.
-    # The server validates the actual destination so clients cannot bypass
-    # the guaranteed-mouseslip rule or report false statistics.
+    # The browser sends the intended destination and a provisional legal
+    # destination for compatibility. The server independently selects the
+    # actual random slip below, so clients cannot choose a favourable outcome.
     if piece.lower() == "n":
         intended_direction = (intended_end[0] > r) - (intended_end[0] < r)
         alternatives = [
