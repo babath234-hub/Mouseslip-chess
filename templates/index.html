@@ -270,6 +270,8 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <div class="stat-card">Wins<strong id="megaStatWins">0</strong></div>
             <div class="stat-card">Win rate<strong id="megaStatWinRate">0%</strong></div>
             <div class="stat-card">Mouseslips<strong id="megaStatSlips">0</strong></div>
+            <div class="stat-card">Bot games<strong id="megaStatBotGames">0</strong></div>
+            <div class="stat-card">Best survival<strong id="megaStatSurvival">0</strong></div>
         </div>
         <p id="megaStatFavourite">Favourite piece: —</p>
         <h3>Most common slip destinations</h3><div id="megaStatSlipSquares"></div>
@@ -1733,6 +1735,16 @@ function endLocalGame(winner,reason){
         }
         return;
     }
+    if(["bot","survival","dailyChallenge"].includes(gameMode)){
+        const playerMoves=gameMoves.filter(move=>move&&move.color===myColor);
+        const slips=playerMoves.filter(move=>move.slipped).length;
+        api("/api/mega/bot-results",{method:"POST",body:JSON.stringify({
+            game_mode:gameMode,bot_difficulty:Number(botDifficulty)||1,
+            player_color:myColor,won:winner===myColor,
+            move_count:playerMoves.length,mouseslips:slips,
+            survival_rounds:gameMode==="survival"?Math.max(0,survivalRound-1):0
+        })}).catch(error=>console.warn("Could not save bot game statistics:",error.message));
+    }
     if(gameMode==="survival"){
         const survived=winner===myColor;
         if(survived){
@@ -3000,8 +3012,14 @@ async function loadMegaProfileStats(){
         document.getElementById("megaStatWins").textContent=data.wins||0;
         document.getElementById("megaStatWinRate").textContent=(data.win_rate||0)+"%";
         document.getElementById("megaStatSlips").textContent=data.total_mouseslips||0;
+        document.getElementById("megaStatBotGames").textContent=data.bot_games||0;
+        document.getElementById("megaStatSurvival").textContent=data.survival_best_round||0;
         const names={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
         document.getElementById("megaStatFavourite").textContent="Favourite piece: "+(names[data.favourite_piece]||"—");
+        const botRates=data.win_rates_by_bot_difficulty||[];
+        document.getElementById("megaStatOpenings").insertAdjacentHTML("beforebegin",
+            "<h3>Win rates by bot difficulty</h3>"+(botRates.map(row=>"<div class='match-card'>Difficulty "+row.difficulty+": "+row.win_rate+"% ("+row.wins+"/"+row.games+")</div>").join("")||"<p>No bot games recorded yet.</p>")
+        );
         document.getElementById("megaStatSlipSquares").innerHTML=(data.common_slip_destinations||[]).map(x=>`<div class="match-card">${escapeHTML(x.square)} — ${x.count}</div>`).join("")||"<p>No recorded slips yet.</p>";
         document.getElementById("megaStatOpenings").innerHTML=(data.most_successful_opening_moves||[]).map(x=>`<div class="match-card">${escapeHTML(x.move)} — ${x.wins} win(s) from ${x.games} game(s)</div>`).join("")||"<p>No opening data yet.</p>";
         document.getElementById("megaStatBestGames").innerHTML=(data.personal_best_games||[]).map(x=>`<div class="match-card"><button class="secondary" onclick="viewReplay('${escapeHTML(x.match_id)}')">Open replay</button> — ${x.mouseslips} mouseslip(s)</div>`).join("")||"<p>No winning games recorded yet.</p>";
