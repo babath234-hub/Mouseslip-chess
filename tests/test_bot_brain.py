@@ -145,3 +145,21 @@ for item in local_history_requirements:
         raise SystemExit("Local history/theme regression check missing: " + item)
 
 print("Local pre-move eligibility, capture explanations and login-time theme loading verified.")
+
+
+# Saved themes are restored after both automatic and manual sign-in, and replay
+# boards use the selected board palette as well as the selected piece set.
+theme_regression_requirements = [
+    'await loadCustomization();socket.emit("register_presence")',
+    'applyBoardTheme();\\n}\\nfunction replayFirst()',
+    'function applyBoardTheme()',
+    'function neoPieceSvg(piece)',
+    'value="mono"',
+    'value="modern"',
+    'value="marble"',
+]
+for item in theme_regression_requirements:
+    if item not in html:
+        raise SystemExit("Theme regression check missing: " + item)
+
+print("Saved theme restoration and replay board theme application verified.")
