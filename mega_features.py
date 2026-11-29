@@ -591,12 +591,21 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             won = data.get("won")
             survival_rounds = data.get("survival_rounds", 0)
             moves = data.get("moves") or []
+            starting_position = data.get("starting_position")
+            starting_side = str(data.get("starting_side", "white"))
+            if starting_position is not None and (
+                not isinstance(starting_position, list) or len(starting_position) != 8
+                or any(not isinstance(row, list) or len(row) != 8 for row in starting_position)
+            ):
+                return jsonify({"error": "Starting position is invalid."}), 400
+            if starting_side not in ("white", "black"):
+                return jsonify({"error": "Starting side is invalid."}), 400
             if not isinstance(moves, list) or len(moves) > 2000 or any(not isinstance(move, dict) for move in moves):
                 return jsonify({"error": "Move history is invalid."}), 400
             if mode not in ("bot", "training", "survival", "dailyChallenge"):
                 return jsonify({"error": "Invalid game mode."}), 400
             if not isinstance(difficulty, int) or not 1 <= difficulty <= 6:
-                return jsonify({"error": "Bot difficulty must be between 1 and 4."}), 400
+                return jsonify({"error": "Bot difficulty must be between 1 and 6."}), 400
             if player_color not in ("white", "black") or not isinstance(won, bool):
                 return jsonify({"error": "Game result is invalid."}), 400
             player_moves = [move for move in moves if move.get("color") == player_color]
@@ -615,12 +624,28 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 "bot_difficulty": difficulty, "player_color": player_color,
                 "won": won, "move_count": move_count, "mouseslips": slips,
                 "king_captures": king_captures, "moves": moves, "survival_rounds": survival_rounds,
+                "starting_position": starting_position, "starting_side": starting_side,
                 "created_at": datetime.now(riyadh).isoformat()
             }).execute()
             check_player_achievements_fn(str(player["id"]))
             return jsonify({"success": True, "result": result.data[0] if result.data else None})
         except Exception:
             return db_error("saving bot game result")
+
+    @bp.get("/api/mega/bot-results/<result_id>")
+    def get_bot_game_result(result_id):
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            result = supabase.table("mouseslip_bot_game_results").select("*").eq(
+                "id", result_id
+            ).eq("player_id", str(player["id"])).limit(1).execute()
+            if not result.data:
+                return jsonify({"error": "Bot replay not found."}), 404
+            return jsonify({"game": result.data[0]})
+        except Exception:
+            return db_error("loading bot game replay")
 
     @bp.get("/api/mega/survival/leaderboard")
     def survival_leaderboard():
@@ -991,8 +1016,8 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             ).eq("player_id", player_id).limit(1).execute()
             puzzle_profile = profile_result.data[0] if profile_result.data else {}
             bot_result_rows = supabase.table("mouseslip_bot_game_results").select(
-                "game_mode,bot_difficulty,player_color,won,mouseslips,survival_rounds,moves"
-            ).eq("player_id", player_id).execute().data or []
+                "id,game_mode,bot_difficulty,player_color,won,mouseslips,survival_rounds,moves,starting_position,starting_side,created_at"
+            ).eq("player_id", player_id).order("created_at", desc=True).limit(500).execute().data or []
             bot_games = len(bot_result_rows)
             bot_wins = sum(1 for row in bot_result_rows if row.get("won"))
             bot_slips = sum(int(row.get("mouseslips", 0) or 0) for row in bot_result_rows)
@@ -1059,6 +1084,17 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 "most_successful_opening_moves": opening_rows,
                 "personal_best_games": personal_best[:10],
                 "bot_games": bot_games,
+                "bot_recent_games": [
+                    {
+                        "id": row.get("id"),
+                        "game_mode": row.get("game_mode"),
+                        "bot_difficulty": row.get("bot_difficulty"),
+                        "won": bool(row.get("won")),
+                        "mouseslips": int(row.get("mouseslips", 0) or 0),
+                        "created_at": row.get("created_at")
+                    }
+                    for row in bot_result_rows[:10]
+                ],
                 "win_rates_by_bot_difficulty": [
                     {**row, "win_rate": round((row["wins"] / row["games"]) * 100, 1) if row["games"] else 0}
                     for row in sorted(bot_by_difficulty.values(), key=lambda item: item["difficulty"])
