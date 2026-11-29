@@ -784,6 +784,10 @@ function showScreen(id){
     });
 
     target.classList.add("active");
+    if(id==="dailyScreen"){
+        if(!challengeEditorBoard)resetChallengeEditor();
+        loadDailyChallenge();
+    }
     updateBackButton();
 }
 
@@ -1926,6 +1930,13 @@ function createPrivateLobby(useCustomPosition=false){
     if(!requireLogin())return;
     if(useCustomPosition&&(!Array.isArray(challengeEditorBoard)||challengeEditorBoard.length!==8)){
         showMessage("friendChallengeStatus","Open the position editor first, then create the challenge.",true);return;
+    }
+    if(useCustomPosition){
+        const whiteKings=challengeEditorBoard.flat().filter(piece=>piece==="K").length;
+        const blackKings=challengeEditorBoard.flat().filter(piece=>piece==="k").length;
+        if(whiteKings!==1||blackKings!==1){
+            showMessage("friendChallengeStatus","The custom position must contain exactly one white king and one black king.",true);return;
+        }
     }
     gameMode="online";gameUnlimited=false;isTournamentGame=false;
     const payload={
