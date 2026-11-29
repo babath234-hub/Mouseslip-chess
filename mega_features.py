@@ -18,6 +18,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
 
     def db_error(action):
         import logging
+import chess
         logging.exception("Mega-update database error: %s", action)
         return jsonify({"error": "Database error. Check the Render logs."}), 500
 
@@ -300,9 +301,54 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             piece = board[r][c]
             if piece == "." or piece_color_fn(piece) != side:
                 return jsonify({"error": "That is not a piece belonging to the side to move."}), 400
-            legal = pseudo_moves_fn(board, r, c, rights, ep)
-            if end_square not in legal or intended_end not in legal:
-                return jsonify({"error": "That intended or actual destination is not legal."}), 400
+
+            normal_board = None
+            actual_chess_move = None
+            if puzzle.get("puzzle_type") == "normal_chess":
+                normal_board = chess.Board(None)
+                for row in range(8):
+                    for col in range(8):
+                        symbol = board[row][col]
+                        if symbol != ".":
+                            normal_board.set_piece_at(
+                                chess.square(col, 7 - row),
+                                chess.Piece.from_symbol(symbol)
+                            )
+                normal_board.turn = side == "white"
+                normal_board.castling_rights = 0
+                if rights.get("white_kingside"):
+                    normal_board.castling_rights |= chess.BB_H1
+                if rights.get("white_queenside"):
+                    normal_board.castling_rights |= chess.BB_A1
+                if rights.get("black_kingside"):
+                    normal_board.castling_rights |= chess.BB_H8
+                if rights.get("black_queenside"):
+                    normal_board.castling_rights |= chess.BB_A8
+                if ep:
+                    normal_board.ep_square = chess.square(ep[1], 7 - ep[0])
+                if not normal_board.is_valid():
+                    return jsonify({"error": "This normal-chess puzzle position is not a valid chess position."}), 400
+                intended_uci = intended["from"] + intended["to"] + intended.get("promotion", "")
+                actual_uci = actual["from"] + actual["to"] + actual.get("promotion", "")
+                intended_chess_move = chess.Move.from_uci(intended_uci)
+                actual_chess_move = chess.Move.from_uci(actual_uci)
+                legal_chess_moves = [
+                    move for move in normal_board.legal_moves
+                    if move.from_square == chess.parse_square(actual["from"])
+                ]
+                legal = [
+                    (7 - chess.square_rank(move.to_square), chess.square_file(move.to_square))
+                    for move in legal_chess_moves
+                ]
+                intended_is_legal = intended_chess_move in normal_board.legal_moves
+                actual_is_legal = actual_chess_move in normal_board.legal_moves
+                if not intended_is_legal or not actual_is_legal:
+                    return jsonify({"error": "That intended or actual move is not legal in normal chess."}), 400
+                actual_chess_move = actual_chess_move
+            else:
+                legal = pseudo_moves_fn(board, r, c, rights, ep)
+                if end_square not in legal or intended_end not in legal:
+                    return jsonify({"error": "That intended or actual destination is not legal."}), 400
 
             if piece.lower() == "n":
                 direction = (intended_end[0] > r) - (intended_end[0] < r)
@@ -331,26 +377,55 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 rights = puzzle.get("castling_rights") or {}
                 ep = None
             else:
-                moving_piece = board[r][c]
-                rights = update_castling_rights_fn(rights, moving_piece, start_square, end_square)
-                board, ep, captured = apply_move_fn(board, start_square, end_square, promotion, ep)
-                side = "black" if side == "white" else "white"
                 reply = step.get("opponent_reply") or step.get("reply")
-                if reply:
-                    reply_move = normalise_move(reply)
-                    reply_start, reply_end = move_coords(reply_move)
-                    rr, rc = reply_start
-                    reply_piece = board[rr][rc]
-                    if reply_piece == "." or piece_color_fn(reply_piece) != side:
-                        raise ValueError("Puzzle opponent reply has the wrong side to move.")
-                    reply_legal = pseudo_moves_fn(board, rr, rc, rights, ep)
-                    if reply_end not in reply_legal:
-                        raise ValueError("Puzzle opponent reply is illegal.")
-                    rights = update_castling_rights_fn(rights, reply_piece, reply_start, reply_end)
-                    board, ep, _ = apply_move_fn(
-                        board, reply_start, reply_end, reply_move.get("promotion", "q"), ep
+                if normal_board is not None:
+                    normal_board.push(actual_chess_move)
+                    if reply:
+                        reply_move = normalise_move(reply)
+                        reply_uci = reply_move["from"] + reply_move["to"] + reply_move.get("promotion", "")
+                        reply_chess_move = chess.Move.from_uci(reply_uci)
+                        if reply_chess_move not in normal_board.legal_moves:
+                            raise ValueError("Puzzle opponent reply is illegal in normal chess.")
+                        normal_board.push(reply_chess_move)
+                    board = [
+                        [
+                            normal_board.piece_at(chess.square(col, 7 - row)).symbol()
+                            if normal_board.piece_at(chess.square(col, 7 - row)) else "."
+                            for col in range(8)
+                        ]
+                        for row in range(8)
+                    ]
+                    side = "white" if normal_board.turn else "black"
+                    rights = {
+                        "white_kingside": normal_board.has_kingside_castling_rights(chess.WHITE),
+                        "white_queenside": normal_board.has_queenside_castling_rights(chess.WHITE),
+                        "black_kingside": normal_board.has_kingside_castling_rights(chess.BLACK),
+                        "black_queenside": normal_board.has_queenside_castling_rights(chess.BLACK)
+                    }
+                    ep = (
+                        [7 - chess.square_rank(normal_board.ep_square), chess.square_file(normal_board.ep_square)]
+                        if normal_board.ep_square is not None else None
                     )
+                else:
+                    moving_piece = board[r][c]
+                    rights = update_castling_rights_fn(rights, moving_piece, start_square, end_square)
+                    board, ep, captured = apply_move_fn(board, start_square, end_square, promotion, ep)
                     side = "black" if side == "white" else "white"
+                    if reply:
+                        reply_move = normalise_move(reply)
+                        reply_start, reply_end = move_coords(reply_move)
+                        rr, rc = reply_start
+                        reply_piece = board[rr][rc]
+                        if reply_piece == "." or piece_color_fn(reply_piece) != side:
+                            raise ValueError("Puzzle opponent reply has the wrong side to move.")
+                        reply_legal = pseudo_moves_fn(board, rr, rc, rights, ep)
+                        if reply_end not in reply_legal:
+                            raise ValueError("Puzzle opponent reply is illegal.")
+                        rights = update_castling_rights_fn(rights, reply_piece, reply_start, reply_end)
+                        board, ep, _ = apply_move_fn(
+                            board, reply_start, reply_end, reply_move.get("promotion", "q"), ep
+                        )
+                        side = "black" if side == "white" else "white"
                 step_index += 1
 
             completed = correct and step_index >= len(solution)
