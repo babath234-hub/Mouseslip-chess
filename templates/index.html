@@ -222,7 +222,9 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <p>Save your own Mouseslip game settings for quick reuse.</p>
         <label>Preset name</label><input id="megaCustomTitle" maxlength="80" placeholder="My custom rules">
         <label>Visibility</label><select id="megaCustomVisibility"><option value="private">Private</option><option value="friends">Friends</option><option value="public">Public</option></select>
-        <label>Settings (JSON)</label><textarea id="megaCustomSettings" rows="4">{ "mouseslip": true, "king_capture": true }</textarea>
+        <label>Settings (JSON)</label><textarea id="megaCustomSettings" rows="4">{ "mouseslip": true, "king_capture": true, "difficulty": 2, "seconds": 300, "increment": 0 }</textarea>
+        <label>Optional starting board (8 rows of 8 piece codes; use "." for empty)</label>
+        <textarea id="megaCustomPosition" rows="5" placeholder='[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]]'></textarea>
         <button class="primary" onclick="saveMegaCustomGame()">Save preset</button>
         <div id="megaCustomMessage"></div>
         <div id="megaCustomGames"><p>Your saved presets will appear here.</p></div>
@@ -1011,9 +1013,10 @@ function startBotGame(forSurvival=false){
     botTime=Number(document.getElementById("botSeconds").value);
     botIncrement=Number(document.getElementById("botIncrement").value);
     if(botColor==="random")botColor=Math.random()<.5?"white":"black";
-    myColor=botColor;board=initialBoard();currentTurn="white";gameOver=false;
+    myColor=botColor;board=customStartingPosition?customStartingPosition.map(row=>row.slice()):initialBoard();currentTurn=customStartingSide||"white";gameOver=false;
+    const usingCustomPosition=!!customStartingPosition;customStartingPosition=null;customStartingSide="white";
     selectedSquare=null;legalSquares=[];lastMove=null;gameMoves=[];renderMoveList();
-    localEnPassant=null;localCastlingRights={whiteKing:true,whiteQueen:true,blackKing:true,blackQueen:true};
+    localEnPassant=null;localCastlingRights=usingCustomPosition?{whiteKing:false,whiteQueen:false,blackKing:false,blackQueen:false}:{whiteKing:true,whiteQueen:true,blackKing:true,blackQueen:true};
     whiteTime=botTime;blackTime=botTime;gameStartTime=Date.now();
     document.getElementById("gameTitle").textContent="Play Against Bot";
     document.getElementById("gameOpponent").textContent="Bot — Difficulty "+botDifficulty;
@@ -2797,6 +2800,8 @@ async function replyFeedback(feedbackId){
 // SURVIVAL, TRAINING AND OPENING PRACTICE
 let survivalRound=0;
 let survivalActive=false;
+let customStartingPosition=null;
+let customStartingSide='white';
 const openingLessons={
     italian:{name:"Italian Game",moves:["1. e4 e5","2. Nf3 Nc6","3. Bc4 Bc5"],idea:"Develop quickly and aim pressure at the f7 square."},
     ruy:{name:"Ruy Lopez",moves:["1. e4 e5","2. Nf3 Nc6","3. Bb5"],idea:"Develop the bishop and put pressure on the knight defending e5."},
@@ -2877,9 +2882,11 @@ async function loadMegaHub(){
 async function loadMegaCustomGames(){
     try{
         const data=await api("/api/mega/custom-games");
+        window.megaCustomGameCache=Object.fromEntries((data.games||[]).map(g=>[g.id,g]));
         document.getElementById("megaCustomGames").innerHTML=(data.games||[]).map(g=>`
             <div class="match-card"><strong>${escapeHTML(g.title)}</strong>
-            <small>${escapeHTML(g.visibility)} · Saved ${new Date(g.created_at).toLocaleDateString()}</small></div>
+            <small>${escapeHTML(g.visibility)} · Saved ${new Date(g.created_at).toLocaleDateString()}</small>
+            <button class="secondary" onclick="playMegaCustomGame('${escapeHTML(g.id)}')">Play preset</button></div>
         `).join("")||"<p>No saved presets yet.</p>";
     }catch(error){document.getElementById("megaCustomGames").textContent=error.message}
 }
@@ -2889,12 +2896,31 @@ async function saveMegaCustomGame(){
         const settings=JSON.parse(document.getElementById("megaCustomSettings").value||"{}");
         const data=await api("/api/mega/custom-games",{method:"POST",body:JSON.stringify({
             title:document.getElementById("megaCustomTitle").value.trim(),
-            visibility:document.getElementById("megaCustomVisibility").value,settings
+            visibility:document.getElementById("megaCustomVisibility").value,settings,
+            starting_position:document.getElementById("megaCustomPosition").value.trim()?JSON.parse(document.getElementById("megaCustomPosition").value):null
         })});
         showMessage("megaCustomMessage","Preset saved.");
         document.getElementById("megaCustomTitle").value="";
         loadMegaCustomGames();
     }catch(error){showMessage("megaCustomMessage",error.message,true)}
+}
+async function playMegaCustomGame(id){
+    const preset=window.megaCustomGameCache?.[id];
+    if(!preset)return;
+    const settings=preset.settings||{};
+    const position=preset.starting_position;
+    if(position&&(!Array.isArray(position)||position.length!==8||position.some(row=>!Array.isArray(row)||row.length!==8||row.some(piece=>![".","p","n","b","r","q","k","P","N","B","R","Q","K"].includes(piece))))){
+        showMessage("megaCustomMessage","This saved starting position is invalid.",true);return;
+    }
+    customStartingPosition=position||null;
+    customStartingSide=settings.side_to_move==="black"?"black":"white";
+    document.getElementById("botDifficulty").value=String(Math.max(1,Math.min(4,Number(settings.difficulty)||2)));
+    document.getElementById("botSeconds").value=String(Math.max(0,Number(settings.seconds)||0));
+    document.getElementById("botIncrement").value=String(Math.max(0,Number(settings.increment)||0));
+    document.getElementById("botColor").value=settings.player_color==="black"?"black":"white";
+    survivalActive=false;
+    startBotGame();
+    document.getElementById("gameTitle").textContent="Custom Game — "+preset.title;
 }
 async function saveMegaOpeningProgress(){
     if(!requireLogin())return;
