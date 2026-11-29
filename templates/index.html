@@ -1048,6 +1048,7 @@ function handleSquareClick(r,c){
         return;
     }
     const movingColor=currentTurn;
+    lastIntendedMove=null;
     const promotion=board[start[0]][start[1]].toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)?slipPromotion(requestedPromotion()):"q";
     const captured=applyLocalMove(start,slipped,promotion);
     playGameSound(slipped[0]!==intended[0]||slipped[1]!==intended[1]?"slip":captured&&captured!=="."?"capture":"move");
@@ -1340,7 +1341,12 @@ async function botMove(){
         // Never let a Mouseslip turn an immediate winning king capture into a different move.
         const destination=isKingCapture?move.to:chooseSlip(move.from,move.to,destinations,botSlipChance);
         const movingColor=currentTurn;
+        lastIntendedMove=null;
+        window.lastIntendedSquare=squareName(move.to[0],move.to[1]);
         const captured=applyLocalMove(move.from,destination,randomPromotion());
+        if(movingColor!==myColor&&(destination[0]!==move.to[0]||destination[1]!==move.to[1])){
+            lastIntendedMove={from:move.from,to:move.to};
+        }
         playGameSound(destination[0]!==move.to[0]||destination[1]!==move.to[1]?"slip":captured&&captured!=="."?"capture":"move");
         currentTurn=currentTurn==="white"?"black":"white";
         if(botIncrement){
