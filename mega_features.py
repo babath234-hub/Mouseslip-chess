@@ -216,13 +216,65 @@ def create_mega_blueprint(supabase, require_player, current_player):
         except Exception:
             return db_error("creating custom game")
 
+    @bp.post("/api/mega/bot-results")
+    def save_bot_game_result():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            data = request.get_json(silent=True) or {}
+            mode = str(data.get("game_mode", "bot"))
+            difficulty = data.get("bot_difficulty", 1)
+            player_color = str(data.get("player_color", "white"))
+            won = data.get("won")
+            move_count = data.get("move_count", 0)
+            survival_rounds = data.get("survival_rounds", 0)
+            if mode not in ("bot", "training", "survival", "dailyChallenge"):
+                return jsonify({"error": "Invalid game mode."}), 400
+            if not isinstance(difficulty, int) or not 1 <= difficulty <= 4:
+                return jsonify({"error": "Bot difficulty must be between 1 and 4."}), 400
+            if player_color not in ("white", "black") or not isinstance(won, bool):
+                return jsonify({"error": "Game result is invalid."}), 400
+            if not isinstance(move_count, int) or not 0 <= move_count <= 1000:
+                return jsonify({"error": "Move count is invalid."}), 400
+            if not isinstance(survival_rounds, int) or not 0 <= survival_rounds <= 10000:
+                return jsonify({"error": "Survival round count is invalid."}), 400
+            slips = data.get("mouseslips", 0)
+            if not isinstance(slips, int) or not 0 <= slips <= move_count:
+                return jsonify({"error": "Mouseslip count is invalid."}), 400
+            result = supabase.table("mouseslip_bot_game_results").insert({
+                "player_id": str(player["id"]), "game_mode": mode,
+                "bot_difficulty": difficulty, "player_color": player_color,
+                "won": won, "move_count": move_count, "mouseslips": slips,
+                "survival_rounds": survival_rounds,
+                "created_at": datetime.now(riyadh).isoformat()
+            }).execute()
+            return jsonify({"success": True, "result": result.data[0] if result.data else None})
+        except Exception:
+            return db_error("saving bot game result")
+
     @bp.get("/api/mega/survival/leaderboard")
     def survival_leaderboard():
         try:
-            result = supabase.table("mouseslip_survival_records").select(
-                "player_id,rounds_survived,highest_difficulty,created_at"
-            ).order("rounds_survived", desc=True).limit(50).execute()
-            records = result.data or []
+            result = supabase.table("mouseslip_bot_game_results").select(
+                "player_id,survival_rounds,bot_difficulty,created_at"
+            ).eq("game_mode", "survival").gt("survival_rounds", 0).order(
+                "survival_rounds", desc=True
+            ).limit(200).execute()
+            best_by_player = {}
+            for row in result.data or []:
+                key = str(row["player_id"])
+                if key not in best_by_player:
+                    best_by_player[key] = {
+                        "player_id": key,
+                        "rounds_survived": row["survival_rounds"],
+                        "highest_difficulty": row["bot_difficulty"],
+                        "created_at": row["created_at"]
+                    }
+            records = sorted(
+                best_by_player.values(),
+                key=lambda row: (-int(row["rounds_survived"]), row["created_at"] or "")
+            )[:50]
             ids = list({row["player_id"] for row in records})
             names = {}
             if ids:
@@ -455,11 +507,27 @@ def create_mega_blueprint(supabase, require_player, current_player):
                         "mouseslips": game_slips,
                         "reason": game.get("reason") or "Completed game"
                     })
+            bot_result_rows = supabase.table("mouseslip_bot_game_results").select(
+                "game_mode,bot_difficulty,won,mouseslips,survival_rounds"
+            ).eq("player_id", player_id).execute().data or []
+            bot_games = len(bot_result_rows)
+            bot_wins = sum(1 for row in bot_result_rows if row.get("won"))
+            bot_slips = sum(int(row.get("mouseslips", 0) or 0) for row in bot_result_rows)
+            bot_by_difficulty = {}
+            for row in bot_result_rows:
+                key = str(row.get("bot_difficulty", 1))
+                item = bot_by_difficulty.setdefault(key, {"difficulty": int(key), "games": 0, "wins": 0})
+                item["games"] += 1
+                item["wins"] += 1 if row.get("won") else 0
+            survival_best = max((int(row.get("survival_rounds", 0) or 0) for row in bot_result_rows if row.get("game_mode") == "survival"), default=0)
+
             stats_result = supabase.table("player_stats").select("*").eq(
                 "player_id", player_id
             ).limit(1).execute()
             stats = stats_result.data[0] if stats_result.data else {}
-            total = len(games)
+            total = len(games) + bot_games
+            wins += bot_wins
+            total_slips += bot_slips
             favourite = max(piece_counts, key=piece_counts.get) if piece_counts else None
             opening_rows = sorted(
                 opening_counts.values(),
@@ -481,7 +549,13 @@ def create_mega_blueprint(supabase, require_player, current_player):
                 "piece_move_counts": piece_counts,
                 "common_slip_destinations": slip_rows,
                 "most_successful_opening_moves": opening_rows,
-                "personal_best_games": personal_best[:10]
+                "personal_best_games": personal_best[:10],
+                "bot_games": bot_games,
+                "win_rates_by_bot_difficulty": [
+                    {**row, "win_rate": round((row["wins"] / row["games"]) * 100, 1) if row["games"] else 0}
+                    for row in sorted(bot_by_difficulty.values(), key=lambda item: item["difficulty"])
+                ],
+                "survival_best_round": survival_best
             })
         except Exception:
             return db_error("loading mega profile statistics")
