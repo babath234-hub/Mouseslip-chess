@@ -20,6 +20,16 @@ jobs:
         run: |
           python -m pip install python-chess==1.999
           python -c "import chess; print('python-chess', chess.__version__)"
+      - name: Parse Supabase migration SQL
+        run: |
+          python -m pip install pglast
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          sql = Path("migrations/mega_update.sql").read_text(encoding="utf-8")
+          statements = parse_sql(sql)
+          print(f"Parsed {len(statements)} PostgreSQL statements.")
+          PY
       - name: Validate seeded puzzle solutions
         run: python tests/test_puzzle_seeds.py
       - name: Check HTML structure and unique IDs
