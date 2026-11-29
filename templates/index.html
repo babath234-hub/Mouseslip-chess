@@ -23,6 +23,14 @@ header{background:#171c29;border-bottom:1px solid var(--border);padding:13px 20p
 .logo{font-size:23px;font-weight:900;color:white;cursor:pointer}
 .logo span{color:var(--accent)}
 #accountBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.avatar-circle{width:42px;height:42px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#2c3850;border:2px solid #6b88ad;color:white;font-size:25px;overflow:hidden;vertical-align:middle;flex:0 0 auto}
+.avatar-circle img{width:100%;height:100%;object-fit:cover}
+.avatar-choice{width:58px;height:58px;border:2px solid var(--border);border-radius:12px;background:var(--panel2);font-size:30px;color:white}
+.avatar-choice.selected{border-color:var(--accent);box-shadow:0 0 0 2px #65a9ff55}
+.avatar-picker{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0 16px}
+.player-result{display:flex;align-items:center;gap:12px;background:var(--panel2);padding:10px;border-radius:10px;margin:8px 0}
+.player-result .player-meta{flex:1;min-width:0}
+.player-result .player-meta small{display:block;color:var(--muted);margin-top:4px}
 .container{width:min(1150px,94%);margin:25px auto}
 .screen{display:none}
 .screen.active{display:block}
@@ -128,6 +136,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
     <div class="logo" onclick="showScreen('homeScreen')">MOUSESLIP <span>CHESS</span></div>
     <div id="accountBar">
         <span id="onlinePlayerCount" aria-live="polite">Players online: 0</span>
+        <span id="headerAvatar" class="avatar-circle" aria-hidden="true">♟</span>
         <span id="headerUsername">Not logged in</span>
         <button class="secondary" onclick="showScreen('accountScreen')">Account</button>
     </div>
@@ -146,6 +155,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <button class="menu-button" onclick="showScreen('onlineSetupScreen')">Play Online<span>Find a random opponent</span></button>
             <button class="menu-button" onclick="showScreen('liveGamesScreen');loadLiveGames()">Watch Live Games<span>Spectate public games in progress</span></button>
             <button class="menu-button" onclick="showScreen('leaderboardScreen')">Leaderboard<span>See the highest-rated players</span></button>
+            <button class="menu-button" onclick="showScreen('playerSearchScreen')">Find Players<span>Search usernames and review public games</span></button>
             <button class="menu-button" onclick="showScreen('tournamentScreen');loadTournament()">Monthly Tournament<span>Join the 32-player knockout</span></button>
             <button class="menu-button" onclick="showScreen('profileScreen');loadMyProfile()">My Profile<span>Statistics, achievements and history</span></button>
             <button class="menu-button" onclick="showScreen('friendsScreen');loadFriends()">Friends<span>Manage your friend requests</span></button>
@@ -184,7 +194,17 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <button class="primary" onclick="register()">Register</button>
         </div>
         <div id="loggedInArea" class="hidden">
-            <h3 id="accountName"></h3><p id="accountRating"></p>
+            <div class="row" style="align-items:center">
+                <div id="accountAvatarPreview" class="avatar-circle">♟</div>
+                <div><h3 id="accountName"></h3><p id="accountRating"></p><p id="accountDailyStreak"></p></div>
+            </div>
+            <h3>Choose an Avatar</h3>
+            <p>Pick a chess-themed avatar or upload your own picture (PNG, JPG or WebP, up to 2 MB).</p>
+            <div id="avatarChoices" class="avatar-picker"></div>
+            <label>Upload your own picture</label>
+            <input id="avatarUploadInput" type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadAccountAvatar(event)">
+            <div id="avatarMessage"></div>
+            <hr>
             <label>Change username</label><input id="newUsername" placeholder="New username">
             <button class="secondary" onclick="changeUsername()">Change username</button>
             <hr><button class="danger" onclick="logout()">Log out</button>
@@ -285,6 +305,18 @@ header{padding:12px}.container{width:96%;margin:14px auto}
     </div>
 </section>
 
+<section id="playerSearchScreen" class="screen">
+    <div class="panel">
+        <h2>Find Players</h2>
+        <p>Search by username to open a player's profile and review their public games.</p>
+        <div class="row">
+            <input id="playerSearchInput" placeholder="Enter a username" maxlength="16" onkeydown="if(event.key==='Enter')searchPlayers()">
+            <button class="primary" onclick="searchPlayers()">Search</button>
+        </div>
+        <div id="playerSearchResults"></div>
+    </div>
+</section>
+
 <section id="publicProfileScreen" class="screen">
     <div class="panel">
         <h2 id="publicProfileTitle">Player Profile</h2>
@@ -296,7 +328,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
 </section>
 
 <section id="profileScreen" class="screen">
-    <div class="panel"><h2>Player Profile</h2><div id="profileDetails"><p>Loading profile...</p></div></div>
+    <div class="panel"><h2>Player Profile</h2><div id="profileDetails"><p>Loading profile...</p></div><p id="profileDailyStreak"></p></div>
     <div class="panel"><h2>Statistics</h2><div id="profileStats" class="stat-grid"></div></div>
     <div class="panel">
         <h2>Achievements</h2>
@@ -622,6 +654,71 @@ function escapeHTML(value){
 }
 
 // ACCOUNT
+const PLATFORM_AVATARS={
+    pawn:"♟",knight:"♞",bishop:"♝",rook:"♜",queen:"♛",king:"♚",
+    crown:"👑",star:"⭐",flame:"🔥",lightning:"⚡"
+};
+function avatarMarkup(avatar,size=44){
+    const width=Math.max(24,Math.min(100,Number(size)||44));
+    const value=avatar&&avatar.value?String(avatar.value):"pawn";
+    if(avatar&&avatar.type==="upload"){
+        return `<span class="avatar-circle" style="width:${width}px;height:${width}px"><img src="${escapeHTML(value)}" alt="Player avatar"></span>`;
+    }
+    return `<span class="avatar-circle" style="width:${width}px;height:${width}px">${escapeHTML(PLATFORM_AVATARS[value]||"♟")}</span>`;
+}
+function renderAvatarChoices(){
+    const container=document.getElementById("avatarChoices");
+    if(!container)return;
+    const selected=currentUser?.avatar?.type==="preset"?currentUser.avatar.value:"";
+    container.innerHTML=Object.entries(PLATFORM_AVATARS).map(([key,symbol])=>`
+        <button type="button" class="avatar-choice ${selected===key?"selected":""}" title="${key}" aria-label="${key}" onclick="saveAvatarPreset('${key}')">${symbol}</button>
+    `).join("");
+}
+async function saveAvatarPreset(preset){
+    if(!requireLogin())return;
+    try{
+        const data=await api("/api/player/avatar",{method:"POST",body:JSON.stringify({type:"preset",value:preset})});
+        currentUser.avatar=data.avatar;updateAccountUI();
+        showMessage("avatarMessage","Avatar updated.");
+    }catch(error){showMessage("avatarMessage",error.message,true)}
+}
+async function uploadAccountAvatar(event){
+    if(!requireLogin())return;
+    const file=event.target.files?.[0];
+    if(!file)return;
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>2*1024*1024){
+        showMessage("avatarMessage","Choose a PNG, JPG or WebP image up to 2 MB.",true);
+        event.target.value="";return;
+    }
+    const reader=new FileReader();
+    reader.onload=async()=>{
+        try{
+            const data=await api("/api/player/avatar",{method:"POST",body:JSON.stringify({type:"upload",value:String(reader.result)})});
+            currentUser.avatar=data.avatar;updateAccountUI();
+            showMessage("avatarMessage","Your picture has been saved.");
+        }catch(error){showMessage("avatarMessage",error.message,true)}
+        event.target.value="";
+    };
+    reader.onerror=()=>showMessage("avatarMessage","Could not read that picture.",true);
+    reader.readAsDataURL(file);
+}
+async function searchPlayers(){
+    const query=document.getElementById("playerSearchInput").value.trim();
+    const results=document.getElementById("playerSearchResults");
+    if(query.length<2){results.textContent="Enter at least 2 characters.";return}
+    results.textContent="Searching...";
+    try{
+        const data=await api("/api/players/search?q="+encodeURIComponent(query));
+        const players=data.players||[];
+        results.innerHTML=players.map(player=>`
+            <div class="player-result">
+                ${avatarMarkup(player.avatar,44)}
+                <div class="player-meta"><strong>${escapeHTML(player.username)}</strong><small>Rating: ${Number(player.rating||0)} · 🔥 ${Number(player.daily_streak||0)} day streak</small></div>
+                <button class="secondary" onclick="viewPublicProfile('${escapeHTML(player.username)}')">View Profile</button>
+            </div>
+        `).join("")||"<p>No players found.</p>";
+    }catch(error){results.textContent=error.message}
+}
 async function loadAccount(){
     try{
         const data=await api("/api/me");
@@ -634,10 +731,14 @@ function updateAccountUI(){
     document.getElementById("loggedOutArea").classList.toggle("hidden",loggedIn);
     document.getElementById("loggedInArea").classList.toggle("hidden",!loggedIn);
     document.getElementById("headerUsername").textContent=loggedIn?currentUser.username:"Not logged in";
+    document.getElementById("headerAvatar").innerHTML=loggedIn?avatarMarkup(currentUser.avatar,40):"♟";
     if(loggedIn){
         document.getElementById("accountName").textContent=currentUser.username;
         document.getElementById("accountRating").textContent="Rating: "+currentUser.rating;
+        document.getElementById("accountDailyStreak").textContent="🔥 Daily streak: "+Number(currentUser.daily_streak||0)+" days · Best: "+Number(currentUser.longest_daily_streak||0);
+        document.getElementById("accountAvatarPreview").innerHTML=avatarMarkup(currentUser.avatar,64);
         document.getElementById("newUsername").value=currentUser.username;
+        renderAvatarChoices();
     }
 }
 async function login(){
@@ -709,7 +810,7 @@ async function viewPublicProfile(username){
         const data=await api("/api/profile/"+encodeURIComponent(username));
         const player=data.profile||data.player||{},stats=data.stats||player.stats||{};
         document.getElementById("publicProfileTitle").textContent=player.username||username;
-        document.getElementById("publicProfileDetails").textContent="Rating: "+Number(player.rating||0)+" · Global rank: "+(player.rank||"—");
+        document.getElementById("publicProfileDetails").innerHTML=avatarMarkup(player.avatar,64)+" <span>Rating: "+Number(player.rating||0)+" · Global rank: "+(player.rank||"—")+" · 🔥 "+Number(player.daily_streak||0)+" day streak</span>";
         const fields=[
             ["Games played",stats.games_played||0],["Wins",stats.wins||0],
             ["Losses",stats.losses||0],["Current win streak",stats.current_win_streak||0],
@@ -1857,7 +1958,8 @@ async function loadMyProfile(){
         }
         const data=await api("/api/profile/"+encodeURIComponent(currentUser.username));
         const player=data.profile||data.player||currentUser,statistics=data.stats||player.stats||{};
-        details.innerHTML=`<h3>${escapeHTML(player.username)}</h3><p>Rating: ${player.rating}</p>`;
+        details.innerHTML=`${avatarMarkup(player.avatar,64)} <h3>${escapeHTML(player.username)}</h3><p>Rating: ${player.rating}</p>`;
+        document.getElementById("profileDailyStreak").textContent="🔥 Daily streak: "+Number(player.daily_streak||0)+" days · Longest: "+Number(player.longest_daily_streak||0)+" days";
 
         const normalMoves=Number(statistics.normal_moves||0);
         const mouseslips=Number(statistics.mouseslips||0);
