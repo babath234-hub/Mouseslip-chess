@@ -201,8 +201,12 @@ def create_mega_blueprint(supabase, require_player, current_player):
             if position is not None and (
                 not isinstance(position, list) or len(position) != 8
                 or any(not isinstance(row, list) or len(row) != 8 for row in position)
+                or any(
+                    piece not in {".", "p", "n", "b", "r", "q", "k", "P", "N", "B", "R", "Q", "K"}
+                    for row in position for piece in row
+                )
             ):
-                return jsonify({"error": "Starting position must be an 8 by 8 board."}), 400
+                return jsonify({"error": "Starting position must be an 8 by 8 board using valid chess piece codes."}), 400
             result = supabase.table("mouseslip_custom_games").insert({
                 "created_by": str(player["id"]), "title": title,
                 "settings": settings, "starting_position": position,
