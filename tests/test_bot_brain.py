@@ -72,3 +72,22 @@ for item in ui_requirements:
         raise SystemExit("Move history UI is missing eligibility detail: " + item)
 
 print("Detailed intended, eligible and excluded destination explanations verified.")
+
+
+# Academy rule checks must cover the variant's special movement and win rules.
+academy_requirements = [
+    "function checkAcademyAdvancedExample(kind,answer)",
+    "academyPawnAnswer",
+    "academyCaptureAnswer",
+    "academyCastlingAnswer",
+    "academyPromotionAnswer",
+    "academyWinningAnswer",
+    "academyProbabilityAnswer",
+    "A king that has moved cannot castle later.",
+    "capture the king.",
+]
+for item in academy_requirements:
+    if item not in html:
+        raise SystemExit("Mouseslip Academy is missing an interactive rule check: " + item)
+
+print("Mouseslip Academy interactive checks cover pawns, captures, castling, promotion, winning and probability.")
