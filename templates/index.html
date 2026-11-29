@@ -249,6 +249,11 @@ header{padding:12px}.container{width:96%;margin:14px auto}
 <section id="replayScreen" class="screen">
     <div class="panel">
         <h2 id="replayTitle">Game Replay</h2>
+        <div class="row">
+            <button class="secondary" onclick="copyReplayLink()">Share Game</button>
+            <button class="primary" onclick="analyseReplay()">Analyse Game with Stockfish</button>
+        </div>
+        <p id="replayShareStatus" class="muted"></p>
         <div id="replayBoard" class="replay-board"></div>
         <p id="replayMoveLabel">Starting position</p>
         <div class="row">
@@ -256,6 +261,12 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <button class="secondary" onclick="replayBack()">Previous</button>
             <button class="primary" onclick="replayNext()">Next</button>
             <button class="secondary" onclick="replayLast()">Last</button>
+        </div>
+        <div id="analysisPanel" class="panel hidden">
+            <h3>Game Analysis</h3>
+            <p id="analysisStatus">Stockfish analysis has not started.</p>
+            <div id="analysisResults"></div>
+            <p class="muted">Analysis is an estimate: Stockfish uses standard chess rules, while Mouseslip Chess has different move and king-capture rules. Castling and en-passant rights are simplified in the analysis positions.</p>
         </div>
     </div>
 </section>
@@ -467,7 +478,7 @@ let gameUnlimited=false,isTournamentGame=false;
 let localEnPassant=null;
 let localCastlingRights={whiteKing:true,whiteQueen:true,blackKing:true,blackQueen:true};
 let gameMoves=[],customBoardTheme="classic",customPieceTheme="classic";
-let replayStates=[],replayMoves=[],replayIndex=0;
+let replayStates=[],replayMoves=[],replayIndex=0,replayMatchId=null;
 let challengeEditorBoard=null,currentDailyChallenge=null;
 let gameStartTime=0,analysisArrows=[];
 let boardArrows=[],arrowStart=null,lastIntendedMove=null,lastGameResultText="";
@@ -1914,6 +1925,10 @@ async function viewReplay(matchId){
     try{
         const data=await api("/api/match/"+encodeURIComponent(matchId));
         const game=data.game||{};
+        replayMatchId=matchId;
+        document.getElementById("replayShareStatus").textContent="";
+        document.getElementById("analysisPanel").classList.add("hidden");
+        document.getElementById("analysisResults").innerHTML="";
         replayMoves=Array.isArray(game.moves)?game.moves:[];
         replayStates=[initialBoard()];
         for(const move of replayMoves){
@@ -1940,6 +1955,125 @@ async function viewReplay(matchId){
         document.getElementById("replayTitle").textContent="Game Replay";
         showScreen("replayScreen");renderReplay();
     }catch(error){alert("Could not load replay: "+error.message)}
+}
+function replayBoardToAnalysisFen(position,ply){
+    const placement=position.map(row=>{
+        let result="",empty=0;
+        for(const piece of row){
+            if(piece==="."){empty++;continue;}
+            if(empty){result+=empty;empty=0;}
+            result+=piece;
+        }
+        if(empty)result+=empty;
+        return result;
+    }).join("/");
+    const side=ply%2===0?"w":"b";
+    return placement+" "+side+" - - 0 "+(Math.floor(ply/2)+1);
+}
+function analysisScoreToNumber(type,value){
+    const number=Number(value);
+    if(!Number.isFinite(number))return null;
+    return type==="mate"?(number>0?1000:-1000):number/100;
+}
+async function analyseReplay(){
+    const panel=document.getElementById("analysisPanel");
+    const status=document.getElementById("analysisStatus");
+    const results=document.getElementById("analysisResults");
+    if(!replayMoves.length){
+        panel.classList.remove("hidden");
+        status.textContent="There are no moves to analyse.";
+        results.innerHTML="";
+        return;
+    }
+    panel.classList.remove("hidden");
+    results.innerHTML="";
+    status.textContent="Starting Stockfish...";
+    let worker=null;
+    try{
+        worker=new Worker("/static/stockfish-worker.js");
+        await new Promise((resolve,reject)=>{
+            const timer=setTimeout(()=>reject(new Error("Stockfish took too long to start.")),20000);
+            worker.onerror=()=>{clearTimeout(timer);reject(new Error("Stockfish could not start. Please refresh and try again."));};
+            worker.onmessage=event=>{
+                const line=String(event.data||"").trim();
+                if(line==="uciok")worker.postMessage("isready");
+                if(line==="readyok"){clearTimeout(timer);resolve();}
+            };
+            worker.postMessage("uci");
+        });
+        const scores=[];
+        for(let ply=0;ply<replayStates.length;ply++){
+            const position=replayStates[ply];
+            const hasWhiteKing=position.some(row=>row.includes("K"));
+            const hasBlackKing=position.some(row=>row.includes("k"));
+            if(!hasWhiteKing||!hasBlackKing){scores.push(null);continue;}
+            status.textContent="Analysing position "+(ply+1)+" of "+replayStates.length+"...";
+            const fen=replayBoardToAnalysisFen(position,ply);
+            const score=await new Promise((resolve,reject)=>{
+                let latest=null;
+                const timer=setTimeout(()=>reject(new Error("Stockfish analysis timed out at position "+(ply+1)+".")),15000);
+                worker.onmessage=event=>{
+                    const line=String(event.data||"").trim();
+                    if(line.startsWith("info ")&&line.includes(" score ")){
+                        const match=line.match(/ score (cp|mate) (-?\d+)/);
+                        if(match)latest=analysisScoreToNumber(match[1],match[2]);
+                    }else if(line.startsWith("bestmove ")){
+                        clearTimeout(timer);
+                        resolve(latest);
+                    }
+                };
+                worker.postMessage("position fen "+fen);
+                worker.postMessage("go depth 8");
+            });
+            const sideToMove=ply%2===0?"w":"b";
+            scores.push(score===null?null:score*(sideToMove==="w"?1:-1));
+        }
+        const pieceNames={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
+        const rows=[];
+        let analysed=0,blunders=0,mistakes=0,inaccuracies=0;
+        for(let index=0;index<replayMoves.length;index++){
+            const move=replayMoves[index]||{};
+            const before=scores[index],after=scores[index+1];
+            const mover=index%2===0?"White":"Black";
+            const piece=pieceNames[String(move.piece||"").toLowerCase()]||"Piece";
+            let label="Not evaluated",loss=null;
+            if(move.captured_piece&&String(move.captured_piece).toLowerCase()==="k"){
+                label="King capture";
+            }else if(before!==null&&after!==null){
+                loss=mover==="White"?before-after:after-before;
+                analysed++;
+                if(loss>=3){label="Blunder";blunders++;}
+                else if(loss>=1.5){label="Mistake";mistakes++;}
+                else if(loss>=0.7){label="Inaccuracy";inaccuracies++;}
+                else label="Good move";
+            }
+            const evalText=after===null?"—":(after>0?"+":"")+after.toFixed(1);
+            const slipText=move.slipped?" · Mouseslip (intended "+(move.intended_to||"?")+")":"";
+            rows.push("<div class=\"match-card\"><strong>Move "+(index+1)+" · "+mover+" "+piece+": "+escapeHTML(move.from||"?")+" → "+escapeHTML(move.to||"?")+"</strong><p>"+escapeHTML(label)+" · Evaluation: "+escapeHTML(evalText)+escapeHTML(slipText)+"</p></div>");
+        }
+        results.innerHTML="<div class=\"stat-grid\">"+
+            "<div class=\"stat-card\">Analysed<strong>"+analysed+"</strong></div>"+
+            "<div class=\"stat-card\">Inaccuracies<strong>"+inaccuracies+"</strong></div>"+
+            "<div class=\"stat-card\">Mistakes<strong>"+mistakes+"</strong></div>"+
+            "<div class=\"stat-card\">Blunders<strong>"+blunders+"</strong></div></div>"+rows.join("");
+        status.textContent="Analysis complete. Evaluated "+analysed+" moves.";
+    }catch(error){
+        status.textContent="Analysis could not be completed: "+error.message;
+    }finally{
+        if(worker)worker.terminate();
+    }
+}
+async function copyReplayLink(){
+    if(!replayMatchId)return;
+    const link=window.location.origin+window.location.pathname+"?replay="+encodeURIComponent(replayMatchId);
+    const status=document.getElementById("replayShareStatus");
+    try{
+        await navigator.clipboard.writeText(link);
+        status.textContent="Replay link copied! Anyone with the link can watch this game.";
+    }catch(error){
+        window.prompt("Copy this replay link:",link);
+        status.textContent="Copy the link above to share this game.";
+    }
 }
 function renderReplay(){
     const boardElement=document.getElementById("replayBoard");
@@ -2235,6 +2369,8 @@ async function initialise(){
     loadGameOfTheDay();
     if(currentUser&&currentUser.is_admin)loadAdminFeedback();
     updateBackButton();
+    const sharedReplay=new URLSearchParams(window.location.search).get("replay");
+    if(sharedReplay)await viewReplay(sharedReplay);
 }
 initialise();
 </script>
