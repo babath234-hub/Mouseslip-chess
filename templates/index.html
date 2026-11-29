@@ -2511,7 +2511,7 @@ async function analyseReplay(){
             const position=replayStates[ply];
             const hasWhiteKing=position.some(row=>row.includes("K"));
             const hasBlackKing=position.some(row=>row.includes("k"));
-            if(!hasWhiteKing||!hasBlackKing){scores.push(null);continue;}
+            if(!hasWhiteKing||!hasBlackKing){scores.push(null);bestMoves.push(null);continue;}
             status.textContent="Analysing position "+(ply+1)+" of "+replayStates.length+"...";
             const fen=replayBoardToAnalysisFen(position,ply);
             const engineResult=await new Promise((resolve,reject)=>{
@@ -2586,7 +2586,7 @@ async function analyseReplay(){
             }
             const evalText=after===null?"—":(after>0?"+":"")+after.toFixed(1);
             const best=bestMoves[index]||"";
-            const bestText=best.length>=4?" · Stockfish best move: "+best.slice(0,2)+" → "+best.slice(2,4)+(best.length>4?"="+best[4].toUpperCase():""):"";
+            const bestText=/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best)?" · Stockfish best move: "+best.slice(0,2)+" → "+best.slice(2,4)+(best.length>4?"="+best[4].toUpperCase():""):"";
             const slipText=move.slipped?" · Mouseslip (intended "+(move.intended_to||"?")+")":"";
             let slipImpact=null,slipImpactText="";
             if(move.slipped&&intendedScores[index]!==undefined&&intendedScores[index]!==null&&after!==null){
