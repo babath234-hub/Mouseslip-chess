@@ -2719,7 +2719,11 @@ function startDailyChallengeGame(){
     board=currentDailyChallenge.position.map(row=>row.slice());
     currentTurn=myColor;gameOver=false;selectedSquare=null;legalSquares=[];lastMove=null;gameMoves=[];renderMoveList();
     localEnPassant=null;
-    localCastlingRights={whiteKing:false,whiteQueen:false,blackKing:false,blackQueen:false};
+    const puzzleRights=puzzle.castling_rights||{};
+    localCastlingRights={
+        whiteKing:!!puzzleRights.white_kingside,whiteQueen:!!puzzleRights.white_queenside,
+        blackKing:!!puzzleRights.black_kingside,blackQueen:!!puzzleRights.black_queenside
+    };
     botTime=0;botIncrement=0;whiteTime=0;blackTime=0;gameStartTime=Date.now();
     document.getElementById("gameTitle").textContent="Daily Challenge";
     document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert"][botDifficulty]||"Normal");
