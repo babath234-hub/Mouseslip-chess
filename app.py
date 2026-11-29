@@ -946,9 +946,23 @@ def leaderboard():
         )
 
         players = result.data or []
-
+        player_ids = [str(item["id"]) for item in players]
+        profiles = {}
+        if player_ids:
+            profile_result = (
+                supabase.table("player_profiles")
+                .select("player_id, avatar_type, avatar_value")
+                .in_("player_id", player_ids)
+                .execute()
+            )
+            profiles = {str(row["player_id"]): row for row in (profile_result.data or [])}
         for index, player in enumerate(players, start=1):
             player["rank"] = index
+            profile = profiles.get(str(player["id"]), {})
+            player["avatar"] = {
+                "type": profile.get("avatar_type") or "preset",
+                "value": profile.get("avatar_value") or "pawn"
+            }
 
         return jsonify({"players": players})
 
