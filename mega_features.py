@@ -151,7 +151,7 @@ import chess
                 "run": run,
                 "normal_puzzles": (
                     supabase.table("mouseslip_puzzles").select(
-                        "id,title,description,starting_position,side_to_move,difficulty,solution_plies"
+                        "id,puzzle_type,title,description,starting_position,side_to_move,castling_rights,difficulty,solution_plies"
                     ).eq("puzzle_type", "normal_chess")
                     .eq("is_active", True).order("created_at").limit(50).execute().data or []
                 )
