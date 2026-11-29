@@ -157,7 +157,15 @@ header{padding:12px}.container{width:96%;margin:14px auto}
     </div>
     <div class="panel">
         <h2>Game of the Day</h2>
-        <div id="gameOfDay"><p>Loading featured game...</p></div>
+        <div id="gameOfDay"><p>Loading random game...</p></div>
+    </div>
+    <div class="panel">
+        <h2>Most Mouseslips</h2>
+        <div id="mostMouseslips"><p>Loading featured game...</p></div>
+    </div>
+    <div class="panel">
+        <h2>Fewest Mouseslips</h2>
+        <div id="fewestMouseslips"><p>Loading featured game...</p></div>
     </div>
 </section>
 
@@ -2155,16 +2163,42 @@ async function sendFeedback(){
     }catch(error){showMessage("feedbackMessage",error.message,true)}
 }
 
-// GAME OF THE DAY
+// FEATURED GAMES
+function renderFeaturedGame(elementId,game,countLabel){
+    const element=document.getElementById(elementId);
+    if(!element)return;
+    if(!game){
+        element.textContent="No completed games yet.";
+        return;
+    }
+    const details=[];
+    if(countLabel!==null)details.push(escapeHTML(countLabel));
+    details.push("Winner: "+escapeHTML(game.winner_side||"Unknown"));
+    details.push("Reason: "+escapeHTML(game.reason||"Completed game"));
+    element.innerHTML="<p>"+details.join("</p><p>")+"</p>"+
+        (game.match_id?`<button class="secondary" onclick="viewReplay('${escapeHTML(game.match_id)}')">View Game Replay</button>`:"");
+}
 async function loadGameOfTheDay(){
-    const element=document.getElementById("gameOfDay");
+    const ids=["gameOfDay","mostMouseslips","fewestMouseslips"];
     try{
         const data=await api("/api/game-of-the-day");
-        if(!data.game){element.textContent="No featured game yet.";return}
-        const game=data.game;
-        element.innerHTML=`<p>Winner: ${escapeHTML(game.winner_side||"Unknown")}</p><p>Reason: ${escapeHTML(game.reason||"Completed game")}</p>`+
-            (game.match_id?`<button class="secondary" onclick="viewReplay('${escapeHTML(game.match_id)}')">View Game Replay</button>`:"");
-    }catch(_){element.textContent="No featured game available."}
+        renderFeaturedGame("gameOfDay",data.game,null);
+        renderFeaturedGame(
+            "mostMouseslips",
+            data.most_mouseslips?.game,
+            data.most_mouseslips?"Mouseslips: "+data.most_mouseslips.count:null
+        );
+        renderFeaturedGame(
+            "fewestMouseslips",
+            data.fewest_mouseslips?.game,
+            data.fewest_mouseslips?"Mouseslips: "+data.fewest_mouseslips.count:null
+        );
+    }catch(_){
+        ids.forEach(id=>{
+            const element=document.getElementById(id);
+            if(element)element.textContent="Featured games could not be loaded.";
+        });
+    }
 }
 
 // ADMIN FEEDBACK
