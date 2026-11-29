@@ -233,3 +233,45 @@ alter table public.mouseslip_bot_game_results add constraint mouseslip_bot_game_
 
 
 alter table public.mouseslip_bot_game_results add column if not exists moves jsonb not null default '[]'::jsonb;
+
+
+-- Seed one verified two-move daily Mouseslip puzzle for the day after this migration is run.
+-- White's knight e4 intends f6 but has only one eligible slip: d6.
+-- Black's king then moves f8-f7, allowing the knight to capture it from d6.
+insert into public.mouseslip_puzzles (
+    puzzle_type, title, description, starting_position, side_to_move,
+    castling_rights, solution, solution_plies, difficulty, published_date, is_active
+)
+values (
+    'daily_mouseslip',
+    'The Forced Knight Slip',
+    'Find the knight move, follow the forced king reply, and capture the king. The first knight move has exactly one eligible mouseslip destination.',
+    '[
+      [".",".","B",".","R","k",".","."],
+      [".","R",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".","B",".",".",".","B","."],
+      [".",".",".",".","N",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      ["K",".",".",".",".",".",".","."]
+    ]'::jsonb,
+    'white',
+    '{}'::jsonb,
+    '[
+      {
+        "intended":{"from":"e4","to":"f6"},
+        "actual":{"from":"e4","to":"d6"},
+        "opponent_reply":{"from":"f8","to":"f7"}
+      },
+      {
+        "intended":{"from":"d6","to":"f7"},
+        "actual":{"from":"d6","to":"f7"}
+      }
+    ]'::jsonb,
+    3,
+    2,
+    (timezone('Asia/Riyadh', now())::date + 1),
+    true
+)
+on conflict (puzzle_type, published_date) do nothing;
