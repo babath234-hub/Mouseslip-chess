@@ -275,3 +275,46 @@ values (
     true
 )
 on conflict (puzzle_type, published_date) do nothing;
+
+-- Seed a reusable normal-chess tactics puzzle. The rook's intended move
+-- creates a queen-winning capture opportunity, but the final mouseslip must
+-- land on h7 rather than f7 to take the queen.
+insert into public.mouseslip_puzzles (
+    puzzle_type, title, description, starting_position, side_to_move,
+    castling_rights, solution, solution_plies, difficulty, published_date, is_active
+)
+select
+    'normal_chess',
+    'Win the Queen',
+    'Find the rook manoeuvre and win the queen. Your final intended move has two eligible mouseslip destinations; only one captures the queen.',
+    '[
+      [".",".",".",".",".",".",".","k"],
+      [".",".",".",".",".",".",".","q"],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".","B",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      ["R",".",".",".","K",".",".","."]
+    ]'::jsonb,
+    'white',
+    '{}'::jsonb,
+    '[
+      {
+        "intended":{"from":"a1","to":"a8"},
+        "actual":{"from":"a1","to":"a7"},
+        "opponent_reply":{"from":"h8","to":"g8"}
+      },
+      {
+        "intended":{"from":"a7","to":"g7"},
+        "actual":{"from":"a7","to":"h7"}
+      }
+    ]'::jsonb,
+    3,
+    2,
+    null,
+    true
+where not exists (
+    select 1 from public.mouseslip_puzzles
+    where puzzle_type = 'normal_chess' and title = 'Win the Queen'
+);
