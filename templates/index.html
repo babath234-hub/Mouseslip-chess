@@ -1257,14 +1257,24 @@ function applyLocalMove(start,end,promotion="q"){
     const eligibleNames=(slipDetails.eligible||[]).map(move=>squareName(move[0],move[1]));
     const allNames=(slipDetails.all||[]).map(move=>squareName(move[0],move[1]));
     const excludedNames=allNames.filter(square=>square!==intendedSquare&&!eligibleNames.includes(square));
+    const destinationEligibility=(slipDetails.all||[]).map(move=>{
+        const square=squareName(move[0],move[1]);
+        const isIntended=square===intendedSquare;
+        const isEligible=eligibleNames.includes(square);
+        return {square,status:isIntended?"intended":isEligible?"eligible":"excluded",
+            reason:isIntended?"This was the destination you intended; it is not counted as an alternative.":
+                isEligible?(type==="n"?"Eligible: the knight slip continues in the permitted forward rank direction.":"Eligible: this legal square is within one square of the intended destination."):
+                (type==="n"?"Excluded by the knight exception: this square goes behind the piece or does not continue in the intended rank direction.":"Excluded because this legal square is more than one square away from the intended destination.")};
+    });
     gameMoves.push({
         from:squareName(r,c),to:squareName(nr,nc),piece,color,captured,captured_piece:captured,
         promotion:promotedTo,fen_board:copyBoard(board),
         intended_to:intendedSquare,slipped:intendedSquare!==squareName(nr,nc),
         eligible_destinations:eligibleNames,
-        excluded_destinations:excludedNames.map(square=>({square,reason:type==="n"?"Knight exception: behind or different rank direction.":"Not adjacent to the intended destination."})),
+        excluded_destinations:excludedNames.map(square=>({square,reason:type==="n"?"Knight exception: this square goes behind the piece or does not continue in the intended rank direction.":"This legal square is more than one square away from the intended destination."})),
+        destination_eligibility:destinationEligibility,
         slip_probability:eligibleNames.length?1/eligibleNames.length:0,
-        slip_explanation:eligibleNames.length?eligibleNames.length+" eligible alternative destination(s).":"No eligible alternative existed; the intended square was used."
+        slip_explanation:eligibleNames.length?eligibleNames.length+" eligible alternative destination(s); each had a "+(100/eligibleNames.length).toFixed(1)+"% chance.":"No eligible alternative existed; the intended square was used."
     });
     window.lastIntendedSquare=null;window.lastSlipDetails=null;
     if(!suppressMoveListRender)renderMoveList();
@@ -2351,8 +2361,20 @@ function renderMoveList(){
         const eligible=Array.isArray(move.eligible_destinations)?move.eligible_destinations:[];
         const eligibleLine=document.createElement("p");eligibleLine.textContent="Eligible alternatives: "+(eligible.length?eligible.join(", "):"none");details.appendChild(eligibleLine);
         if(eligible.length){const chance=document.createElement("p");chance.textContent="Chance for each alternative: "+(Number(move.slip_probability||0)*100).toFixed(1)+"%";details.appendChild(chance)}
-        const excluded=Array.isArray(move.excluded_destinations)?move.excluded_destinations:[];
-        if(excluded.length){const list=document.createElement("ul");excluded.forEach(item=>{const li=document.createElement("li");li.textContent=(typeof item==="string"?item:item.square+": "+item.reason);list.appendChild(li)});details.appendChild(list)}
+        const eligibility=Array.isArray(move.destination_eligibility)?move.destination_eligibility:[];
+        if(eligibility.length){
+            const heading=document.createElement("p");heading.textContent="Every legal destination considered:";details.appendChild(heading);
+            const list=document.createElement("ul");list.className="eligibility-list";
+            eligibility.forEach(item=>{
+                const li=document.createElement("li");
+                li.textContent=item.square+" — "+(item.status==="intended"?"Intended":item.status==="eligible"?"Eligible alternative":"Excluded")+": "+item.reason;
+                list.appendChild(li);
+            });
+            details.appendChild(list);
+        }else{
+            const excluded=Array.isArray(move.excluded_destinations)?move.excluded_destinations:[];
+            if(excluded.length){const list=document.createElement("ul");excluded.forEach(item=>{const li=document.createElement("li");li.textContent=(typeof item==="string"?item:item.square+": "+item.reason);list.appendChild(li)});details.appendChild(list)}
+        }
         line.appendChild(details);
         return line.outerHTML;
     }).join("");
