@@ -360,7 +360,7 @@ header{padding:12px;justify-content:center}
         <h2>Play Against Bot</h2>
         <label>Bot difficulty: <strong id="botDifficultyLabel">2 — Normal</strong></label>
         <input id="botDifficulty" type="range" min="1" max="4" step="1" value="2" oninput="document.getElementById('botDifficultyLabel').textContent=this.value+' — '+(['','Easy','Normal','Hard','Expert'][Number(this.value)])">
-        <p class="muted">The four Mouseslip decision tiers are Easy (capture/check focus), Normal (avoids obvious lower-value attackers), Hard (quick Stockfish slip evaluation), and Expert (full-strength evaluation of every eligible slip square).</p>
+        <p class="muted">Easy (~500 Elo): capture/check focus. Normal (~1500 Elo): avoids obvious lower-value attackers. Hard (~2000 Elo): quick Stockfish evaluation of every eligible slip. Expert: full-strength Stockfish evaluates every eligible slip without a strength cap.</p>
         <label>Your colour</label>
         <select id="botColor"><option value="white">White</option><option value="black">Black</option><option value="random">Random</option></select>
         <label>Time control</label>
@@ -1790,9 +1790,10 @@ async function chooseStockfishBotMove(){
         return null;
     }
 }
-async function requestStockfishEvaluation(fen,depth){
+async function requestStockfishEvaluation(fen,depth,elo=null){
     const worker=await getStockfishWorker();
-    worker.postMessage("setoption name UCI_LimitStrength value false");
+    worker.postMessage("setoption name UCI_LimitStrength value "+(elo?"true":"false"));
+    if(elo)worker.postMessage("setoption name UCI_Elo value "+elo);
     worker.postMessage("setoption name Skill Level value 20");
     worker.postMessage("position fen "+fen);
     return new Promise((resolve,reject)=>{
@@ -1862,7 +1863,7 @@ async function chooseBotSlipDestination(move,alternatives){
         const position=simulateSlipPosition(move,square);
         let score=position.staticScore;
         try{
-            const result=await requestStockfishEvaluation(position.fen,depth);
+            const result=await requestStockfishEvaluation(position.fen,depth,level===3?2000:null);
             if(result&&result.score){
                 if(result.score.type==="mate"){
                     score=result.score.value>0?-100000+Math.abs(result.score.value):100000-Math.abs(result.score.value);
