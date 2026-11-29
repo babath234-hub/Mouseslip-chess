@@ -227,7 +227,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 published_date = str(published_date or datetime.now(riyadh).date().isoformat())
             else:
                 published_date = None
-            result = supabase.table("mouseslip_puzzles").insert({
+            result = supabase.table("mouseslip_puzzles").upsert({
                 "puzzle_type": puzzle_type, "title": title,
                 "description": description, "starting_position": board,
                 "side_to_move": side,
@@ -235,7 +235,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 "solution": solution, "solution_plies": solution_plies,
                 "difficulty": difficulty, "published_date": published_date,
                 "is_active": True
-            }).execute()
+            }, on_conflict="puzzle_type,published_date").execute()
             return jsonify({"success": True, "puzzle": {
                 key: value for key, value in (result.data[0] if result.data else {}).items()
                 if key != "solution"
