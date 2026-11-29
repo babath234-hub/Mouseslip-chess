@@ -101,8 +101,8 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 not isinstance(row, list) or len(row) != 8 for row in board
             ) or any(piece not in allowed for row in board for piece in row):
                 return jsonify({"error": "Starting position must be an 8 by 8 board with valid piece codes."}), 400
-            if not isinstance(solution, list) or not 1 <= len(solution) <= 4:
-                return jsonify({"error": "Provide a solution containing 1 to 4 player moves."}), 400
+            if not isinstance(solution, list) or not 2 <= len(solution) <= 4:
+                return jsonify({"error": "Provide a 2 to 4 move solution."}), 400
             if not isinstance(difficulty, int) or not 1 <= difficulty <= 5:
                 return jsonify({"error": "Difficulty must be between 1 and 5."}), 400
             if not isinstance(solution_plies, int) or not 2 <= solution_plies <= 8:
