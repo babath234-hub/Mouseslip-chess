@@ -2250,12 +2250,17 @@ ACHIEVEMENT_DEFINITIONS = {
         "icon": "⭐"
     },
     "winning_streak": {
-        "name": "Winning Streak",
-        "description": "Reach a 5-game win streak.",
+        "name": "Perfect Record",
+        "description": "Win 5 games in a row.",
         "icon": "🔥"
     },
+    "king_hunter": {
+        "name": "King Hunter",
+        "description": "Capture 10 kings.",
+        "icon": "👑"
+    },
     "daily_dedication": {
-        "name": "Daily Dedication",
+        "name": "Daily Player",
         "description": "Complete 7 Daily Challenges.",
         "icon": "📅"
     },
@@ -2339,6 +2344,19 @@ def check_player_achievements(player_id):
         )
         if int(daily.count or 0) >= 7:
             unlock_player_achievement(player_id, "daily_dedication")
+
+        killer_result = (
+            supabase.table("player_killer_progress")
+            .select("king_captures")
+            .eq("player_id", player_id)
+            .execute()
+        )
+        total_king_captures = sum(
+            int(row.get("king_captures", 0) or 0)
+            for row in (killer_result.data or [])
+        )
+        if total_king_captures >= 10:
+            unlock_player_achievement(player_id, "king_hunter")
     except Exception:
         app.logger.exception(
             "Could not evaluate achievements for player %s.",
