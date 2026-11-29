@@ -175,3 +175,7 @@ alter table public.player_customizations
     add column if not exists background_theme text not null default 'midnight';
 alter table public.player_customizations enable row level security;
 grant select, insert, update, delete on table public.player_customizations to service_role;
+
+
+-- Optional user-supplied HTTPS background image URL.
+alter table public.player_customizations add column if not exists background_url text not null default '';
