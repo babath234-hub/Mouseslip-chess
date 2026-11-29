@@ -1,0 +1,149 @@
+-- Mouseslip Chess mega-update: additive database migration.
+-- Run once in the Supabase SQL Editor before deploying the matching backend.
+-- Existing tables and rows are not dropped or rewritten.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.mouseslip_puzzles (
+    id uuid primary key default gen_random_uuid(),
+    puzzle_type text not null check (puzzle_type in ('daily_mouseslip','normal_chess')),
+    title text not null default '',
+    description text not null default '',
+    starting_position jsonb not null,
+    side_to_move text not null check (side_to_move in ('white','black')),
+    solution jsonb not null,
+    solution_plies integer not null check (solution_plies between 2 and 8),
+    difficulty integer not null default 1 check (difficulty between 1 and 5),
+    published_date date,
+    is_active boolean not null default true,
+    created_at timestamptz not null default now(),
+    constraint daily_mouseslip_date_unique unique (puzzle_type, published_date)
+);
+
+create index if not exists mouseslip_puzzles_active_idx
+    on public.mouseslip_puzzles (puzzle_type, is_active, published_date);
+
+create table if not exists public.mouseslip_puzzle_runs (
+    id uuid primary key default gen_random_uuid(),
+    player_id uuid not null references public.players(id) on delete cascade,
+    run_date date not null default (timezone('Asia/Riyadh', now()))::date,
+    lives_remaining integer not null default 10 check (lives_remaining between 0 and 10),
+    puzzles_completed integer not null default 0,
+    current_puzzle_id uuid references public.mouseslip_puzzles(id) on delete set null,
+    completed_puzzle_ids jsonb not null default '[]'::jsonb,
+    status text not null default 'active' check (status in ('active','completed','out_of_lives')),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    unique (player_id, run_date)
+);
+
+create table if not exists public.mouseslip_puzzle_attempts (
+    id uuid primary key default gen_random_uuid(),
+    run_id uuid references public.mouseslip_puzzle_runs(id) on delete cascade,
+    player_id uuid not null references public.players(id) on delete cascade,
+    puzzle_id uuid not null references public.mouseslip_puzzles(id) on delete cascade,
+    intended_move jsonb not null,
+    actual_move jsonb,
+    correct boolean not null,
+    lost_life boolean not null default false,
+    created_at timestamptz not null default now()
+);
+
+create index if not exists mouseslip_puzzle_attempts_player_idx
+    on public.mouseslip_puzzle_attempts (player_id, created_at desc);
+
+create table if not exists public.mouseslip_game_analysis (
+    id uuid primary key default gen_random_uuid(),
+    match_id text not null,
+    player_id uuid references public.players(id) on delete cascade,
+    analysis jsonb not null,
+    created_at timestamptz not null default now(),
+    unique (match_id, player_id)
+);
+
+create table if not exists public.mouseslip_replay_decisions (
+    id uuid primary key default gen_random_uuid(),
+    match_id text not null,
+    ply integer not null,
+    random_seed bigint not null,
+    decision jsonb not null,
+    created_at timestamptz not null default now(),
+    unique (match_id, ply)
+);
+
+create table if not exists public.mouseslip_custom_games (
+    id uuid primary key default gen_random_uuid(),
+    created_by uuid not null references public.players(id) on delete cascade,
+    title text not null,
+    settings jsonb not null default '{}'::jsonb,
+    starting_position jsonb,
+    visibility text not null default 'private' check (visibility in ('private','friends','public')),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+create table if not exists public.mouseslip_survival_records (
+    id uuid primary key default gen_random_uuid(),
+    player_id uuid not null references public.players(id) on delete cascade,
+    rounds_survived integer not null default 0,
+    highest_difficulty integer not null default 1,
+    run_data jsonb not null default '{}'::jsonb,
+    created_at timestamptz not null default now()
+);
+
+create index if not exists mouseslip_survival_player_idx
+    on public.mouseslip_survival_records (player_id, rounds_survived desc);
+
+create table if not exists public.mouseslip_opening_progress (
+    id uuid primary key default gen_random_uuid(),
+    player_id uuid not null references public.players(id) on delete cascade,
+    opening_key text not null,
+    position_index integer not null default 0,
+    attempts integer not null default 0,
+    successful_attempts integer not null default 0,
+    updated_at timestamptz not null default now(),
+    unique (player_id, opening_key)
+);
+
+create table if not exists public.mouseslip_game_collections (
+    id uuid primary key default gen_random_uuid(),
+    player_id uuid not null references public.players(id) on delete cascade,
+    title text not null,
+    description text not null default '',
+    visibility text not null default 'private' check (visibility in ('private','public')),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+create table if not exists public.mouseslip_collection_games (
+    collection_id uuid not null references public.mouseslip_game_collections(id) on delete cascade,
+    match_id text not null,
+    added_at timestamptz not null default now(),
+    primary key (collection_id, match_id)
+);
+
+-- All new tables are accessed by the Flask server using the Supabase secret key.
+-- RLS stays enabled; no anonymous/public policies are created.
+do $$
+declare
+    table_name text;
+begin
+    foreach table_name in array array[
+        'mouseslip_puzzles',
+        'mouseslip_puzzle_runs',
+        'mouseslip_puzzle_attempts',
+        'mouseslip_game_analysis',
+        'mouseslip_replay_decisions',
+        'mouseslip_custom_games',
+        'mouseslip_survival_records',
+        'mouseslip_opening_progress',
+        'mouseslip_game_collections',
+        'mouseslip_collection_games'
+    ]
+    loop
+        execute format('alter table public.%I enable row level security', table_name);
+        execute format('grant select, insert, update, delete on table public.%I to service_role', table_name);
+    end loop;
+end $$;
+
+grant usage on schema public to service_role;
