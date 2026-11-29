@@ -1,0 +1,371 @@
+"""Additive API routes for the Mouseslip Chess mega-update.
+
+These routes use the existing Flask server-side Supabase client. The companion
+SQL migration creates the tables. No public/anonymous write endpoints are added.
+"""
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from flask import Blueprint, jsonify, request
+
+
+def create_mega_blueprint(supabase, require_player, current_player):
+    bp = Blueprint("mega_features", __name__)
+    riyadh = ZoneInfo("Asia/Riyadh")
+
+    def player_or_error():
+        player, error = require_player()
+        return player, error
+
+    def db_error(action):
+        import logging
+        logging.exception("Mega-update database error: %s", action)
+        return jsonify({"error": "Database error. Check the Render logs."}), 500
+
+    def normalise_move(move):
+        if not isinstance(move, dict):
+            return {}
+        result = {
+            "from": str(move.get("from", "")).lower(),
+            "to": str(move.get("to", "")).lower()
+        }
+        if move.get("promotion"):
+            result["promotion"] = str(move["promotion"]).lower()
+        return result
+
+    def move_matches(expected, actual):
+        return normalise_move(expected) == normalise_move(actual)
+
+    @bp.get("/api/mega/puzzles")
+    def get_puzzles():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            today = datetime.now(riyadh).date().isoformat()
+            daily = (
+                supabase.table("mouseslip_puzzles").select("*")
+                .eq("is_active", True).eq("published_date", today)
+                .order("puzzle_type").execute()
+            )
+            run_result = (
+                supabase.table("mouseslip_puzzle_runs").select("*")
+                .eq("player_id", str(player["id"])).eq("run_date", today)
+                .limit(1).execute()
+            )
+            run = run_result.data[0] if run_result.data else None
+            if not run:
+                created = supabase.table("mouseslip_puzzle_runs").insert({
+                    "player_id": str(player["id"]), "run_date": today,
+                    "lives_remaining": 10, "puzzles_completed": 0,
+                    "completed_puzzle_ids": [], "status": "active"
+                }).execute()
+                run = created.data[0] if created.data else None
+            return jsonify({
+                "puzzles": daily.data or [],
+                "run": run,
+                "normal_puzzles": (
+                    supabase.table("mouseslip_puzzles").select(
+                        "id,title,description,difficulty,solution_plies"
+                    ).eq("puzzle_type", "normal_chess")
+                    .eq("is_active", True).order("created_at").limit(50).execute().data or []
+                )
+            })
+        except Exception:
+            return db_error("loading puzzle hub")
+
+    @bp.post("/api/mega/puzzles/attempt")
+    def attempt_puzzle():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            data = request.get_json(silent=True) or {}
+            puzzle_id = str(data.get("puzzle_id", ""))
+            intended = normalise_move(data.get("intended_move"))
+            actual = normalise_move(data.get("actual_move"))
+            if not puzzle_id or not intended.get("from") or not intended.get("to") or not actual.get("from") or not actual.get("to"):
+                return jsonify({"error": "Puzzle, intended move and actual move are required."}), 400
+
+            puzzle_result = (
+                supabase.table("mouseslip_puzzles").select("*")
+                .eq("id", puzzle_id).eq("is_active", True).limit(1).execute()
+            )
+            if not puzzle_result.data:
+                return jsonify({"error": "Puzzle not found."}), 404
+            puzzle = puzzle_result.data[0]
+            today = datetime.now(riyadh).date().isoformat()
+            run_result = (
+                supabase.table("mouseslip_puzzle_runs").select("*")
+                .eq("player_id", str(player["id"])).eq("run_date", today)
+                .limit(1).execute()
+            )
+            if not run_result.data:
+                return jsonify({"error": "Puzzle run not found. Reload the puzzle page."}), 409
+            run = run_result.data[0]
+            if run.get("status") != "active":
+                return jsonify({"error": "This puzzle run is not active."}), 409
+
+            completed_ids = run.get("completed_puzzle_ids") or []
+            if puzzle_id in completed_ids:
+                return jsonify({"error": "This puzzle is already completed."}), 409
+
+            solution = puzzle.get("solution") or []
+            if isinstance(solution, dict):
+                solution = solution.get("moves", [])
+            if not isinstance(solution, list) or not solution:
+                return jsonify({"error": "This puzzle has no solution configured yet."}), 503
+
+            attempts = (
+                supabase.table("mouseslip_puzzle_attempts").select("*")
+                .eq("player_id", str(player["id"])).eq("run_id", run["id"])
+                .eq("puzzle_id", puzzle_id).order("created_at").execute()
+            ).data or []
+            step_index = 0
+            for attempt in reversed(attempts):
+                if not attempt.get("correct"):
+                    break
+                step_index += 1
+            # The client may not skip ahead or choose a different solution step.
+            if step_index >= len(solution):
+                step_index = 0
+            step = solution[step_index]
+            expected_intended = step.get("intended", step)
+            acceptable = step.get("acceptable_actual") or [expected_intended]
+            intended_ok = move_matches(expected_intended, intended)
+            actual_ok = any(move_matches(candidate, actual) for candidate in acceptable)
+            correct = intended_ok and actual_ok
+            lost_life = not correct
+            lives = int(run.get("lives_remaining", 10))
+            if lost_life:
+                lives = max(0, lives - 1)
+            supabase.table("mouseslip_puzzle_attempts").insert({
+                "run_id": run["id"], "player_id": str(player["id"]),
+                "puzzle_id": puzzle_id, "intended_move": intended,
+                "actual_move": actual, "correct": correct, "lost_life": lost_life
+            }).execute()
+
+            completed = False
+            if correct and step_index + 1 >= len(solution):
+                completed = True
+                completed_ids = list(completed_ids)
+                completed_ids.append(puzzle_id)
+            status = "out_of_lives" if lives == 0 else "active"
+            updated = supabase.table("mouseslip_puzzle_runs").update({
+                "lives_remaining": lives,
+                "puzzles_completed": int(run.get("puzzles_completed", 0)) + (1 if completed else 0),
+                "current_puzzle_id": None if completed else puzzle_id,
+                "completed_puzzle_ids": completed_ids,
+                "status": status,
+                "updated_at": datetime.now(riyadh).isoformat()
+            }).eq("id", run["id"]).execute()
+            return jsonify({
+                "success": True, "correct": correct, "lost_life": lost_life,
+                "lives_remaining": lives, "puzzle_completed": completed,
+                "step_index": step_index, "retry_from_start": lost_life,
+                "run": updated.data[0] if updated.data else None
+            })
+        except Exception:
+            return db_error("recording puzzle attempt")
+
+    @bp.get("/api/mega/custom-games")
+    def list_custom_games():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            result = (
+                supabase.table("mouseslip_custom_games").select("*")
+                .eq("created_by", str(player["id"])).order("updated_at", desc=True).execute()
+            )
+            return jsonify({"games": result.data or []})
+        except Exception:
+            return db_error("loading custom games")
+
+    @bp.post("/api/mega/custom-games")
+    def create_custom_game():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            data = request.get_json(silent=True) or {}
+            title = str(data.get("title", "")).strip()[:80]
+            settings = data.get("settings") or {}
+            position = data.get("starting_position")
+            visibility = data.get("visibility", "private")
+            if not title:
+                return jsonify({"error": "Give your custom game a title."}), 400
+            if not isinstance(settings, dict) or visibility not in ("private", "friends", "public"):
+                return jsonify({"error": "Custom game settings are invalid."}), 400
+            if position is not None and (
+                not isinstance(position, list) or len(position) != 8
+                or any(not isinstance(row, list) or len(row) != 8 for row in position)
+            ):
+                return jsonify({"error": "Starting position must be an 8 by 8 board."}), 400
+            result = supabase.table("mouseslip_custom_games").insert({
+                "created_by": str(player["id"]), "title": title,
+                "settings": settings, "starting_position": position,
+                "visibility": visibility
+            }).execute()
+            return jsonify({"success": True, "game": result.data[0] if result.data else None})
+        except Exception:
+            return db_error("creating custom game")
+
+    @bp.post("/api/mega/survival")
+    def save_survival_record():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            data = request.get_json(silent=True) or {}
+            rounds = data.get("rounds_survived")
+            difficulty = data.get("highest_difficulty", 1)
+            if not isinstance(rounds, int) or rounds < 0 or rounds > 10000 or not isinstance(difficulty, int) or not 1 <= difficulty <= 5:
+                return jsonify({"error": "Survival result is invalid."}), 400
+            result = supabase.table("mouseslip_survival_records").insert({
+                "player_id": str(player["id"]), "rounds_survived": rounds,
+                "highest_difficulty": difficulty, "run_data": data.get("run_data") or {}
+            }).execute()
+            return jsonify({"success": True, "record": result.data[0] if result.data else None})
+        except Exception:
+            return db_error("saving survival result")
+
+    @bp.get("/api/mega/survival/leaderboard")
+    def survival_leaderboard():
+        try:
+            result = supabase.table("mouseslip_survival_records").select(
+                "player_id,rounds_survived,highest_difficulty,created_at"
+            ).order("rounds_survived", desc=True).limit(50).execute()
+            records = result.data or []
+            ids = list({row["player_id"] for row in records})
+            names = {}
+            if ids:
+                players = supabase.table("players").select("id,username").in_("id", ids).execute()
+                names = {str(row["id"]): row["username"] for row in (players.data or [])}
+            for row in records:
+                row["username"] = names.get(str(row["player_id"]), "Player")
+            return jsonify({"records": records})
+        except Exception:
+            return db_error("loading survival leaderboard")
+
+    @bp.post("/api/mega/openings/progress")
+    def save_opening_progress():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            data = request.get_json(silent=True) or {}
+            key = str(data.get("opening_key", "")).strip()[:100]
+            index = data.get("position_index")
+            success = bool(data.get("success"))
+            if not key or not isinstance(index, int) or not 0 <= index <= 100:
+                return jsonify({"error": "Opening progress is invalid."}), 400
+            previous = supabase.table("mouseslip_opening_progress").select("*").eq(
+                "player_id", str(player["id"])
+            ).eq("opening_key", key).limit(1).execute()
+            old = previous.data[0] if previous.data else {}
+            values = {
+                "player_id": str(player["id"]), "opening_key": key,
+                "position_index": max(index, int(old.get("position_index", 0))),
+                "attempts": int(old.get("attempts", 0)) + 1,
+                "successful_attempts": int(old.get("successful_attempts", 0)) + (1 if success else 0),
+                "updated_at": datetime.now(riyadh).isoformat()
+            }
+            result = supabase.table("mouseslip_opening_progress").upsert(
+                values, on_conflict="player_id,opening_key"
+            ).execute()
+            return jsonify({"success": True, "progress": result.data[0] if result.data else values})
+        except Exception:
+            return db_error("saving opening practice progress")
+
+    @bp.get("/api/mega/collections")
+    def list_collections():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            result = supabase.table("mouseslip_game_collections").select("*").eq(
+                "player_id", str(player["id"])
+            ).order("updated_at", desc=True).execute()
+            return jsonify({"collections": result.data or []})
+        except Exception:
+            return db_error("loading game collections")
+
+    @bp.post("/api/mega/collections")
+    def create_collection():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            data = request.get_json(silent=True) or {}
+            title = str(data.get("title", "")).strip()[:80]
+            description = str(data.get("description", "")).strip()[:500]
+            visibility = data.get("visibility", "private")
+            if not title or visibility not in ("private", "public"):
+                return jsonify({"error": "Collection details are invalid."}), 400
+            result = supabase.table("mouseslip_game_collections").insert({
+                "player_id": str(player["id"]), "title": title,
+                "description": description, "visibility": visibility
+            }).execute()
+            return jsonify({"success": True, "collection": result.data[0] if result.data else None})
+        except Exception:
+            return db_error("creating game collection")
+
+    @bp.post("/api/mega/collections/<collection_id>/games")
+    def add_game_to_collection(collection_id):
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            data = request.get_json(silent=True) or {}
+            match_id = str(data.get("match_id", "")).strip()[:120]
+            if not match_id:
+                return jsonify({"error": "A game ID is required."}), 400
+            owned = supabase.table("mouseslip_game_collections").select("id").eq(
+                "id", collection_id
+            ).eq("player_id", str(player["id"])).limit(1).execute()
+            if not owned.data:
+                return jsonify({"error": "Collection not found."}), 404
+            match = supabase.table("match_history").select("match_id").eq(
+                "match_id", match_id
+            ).limit(1).execute()
+            if not match.data:
+                return jsonify({"error": "Game not found."}), 404
+            supabase.table("mouseslip_collection_games").upsert({
+                "collection_id": collection_id, "match_id": match_id
+            }, on_conflict="collection_id,match_id").execute()
+            return jsonify({"success": True})
+        except Exception:
+            return db_error("adding game to collection")
+
+    @bp.post("/api/mega/analysis/<match_id>")
+    def save_game_analysis(match_id):
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            data = request.get_json(silent=True) or {}
+            analysis = data.get("analysis")
+            if not isinstance(analysis, dict):
+                return jsonify({"error": "Analysis data must be an object."}), 400
+            result = supabase.table("mouseslip_game_analysis").upsert({
+                "match_id": str(match_id)[:120], "player_id": str(player["id"]),
+                "analysis": analysis, "created_at": datetime.now(riyadh).isoformat()
+            }, on_conflict="match_id,player_id").execute()
+            return jsonify({"success": True, "analysis": result.data[0] if result.data else None})
+        except Exception:
+            return db_error("saving game analysis")
+
+    @bp.get("/api/mega/analysis/<match_id>")
+    def get_game_analysis(match_id):
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            result = supabase.table("mouseslip_game_analysis").select("*").eq(
+                "match_id", str(match_id)[:120]
+            ).eq("player_id", str(player["id"])).limit(1).execute()
+            return jsonify({"analysis": result.data[0] if result.data else None})
+        except Exception:
+            return db_error("loading game analysis")
+
+    return bp
