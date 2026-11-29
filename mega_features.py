@@ -376,7 +376,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             survival_rounds = data.get("survival_rounds", 0)
             if mode not in ("bot", "training", "survival", "dailyChallenge"):
                 return jsonify({"error": "Invalid game mode."}), 400
-            if not isinstance(difficulty, int) or not 1 <= difficulty <= 4:
+            if not isinstance(difficulty, int) or not 1 <= difficulty <= 6:
                 return jsonify({"error": "Bot difficulty must be between 1 and 4."}), 400
             if player_color not in ("white", "black") or not isinstance(won, bool):
                 return jsonify({"error": "Game result is invalid."}), 400
