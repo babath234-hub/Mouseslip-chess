@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, jsonify, request
 
 
-def create_mega_blueprint(supabase, require_player, current_player):
+def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves_fn, apply_move_fn, update_castling_rights_fn, piece_color_fn):
     bp = Blueprint("mega_features", __name__)
     riyadh = ZoneInfo("Asia/Riyadh")
 
@@ -85,22 +85,20 @@ def create_mega_blueprint(supabase, require_player, current_player):
             puzzle_id = str(data.get("puzzle_id", ""))
             intended = normalise_move(data.get("intended_move"))
             actual = normalise_move(data.get("actual_move"))
+            promotion = str(data.get("promotion", "q")).lower()
             if not puzzle_id or not intended.get("from") or not intended.get("to") or not actual.get("from") or not actual.get("to"):
                 return jsonify({"error": "Puzzle, intended move and actual move are required."}), 400
 
-            puzzle_result = (
-                supabase.table("mouseslip_puzzles").select("*")
-                .eq("id", puzzle_id).eq("is_active", True).limit(1).execute()
-            )
+            puzzle_result = supabase.table("mouseslip_puzzles").select("*").eq(
+                "id", puzzle_id
+            ).eq("is_active", True).limit(1).execute()
             if not puzzle_result.data:
                 return jsonify({"error": "Puzzle not found."}), 404
             puzzle = puzzle_result.data[0]
             today = datetime.now(riyadh).date().isoformat()
-            run_result = (
-                supabase.table("mouseslip_puzzle_runs").select("*")
-                .eq("player_id", str(player["id"])).eq("run_date", today)
-                .limit(1).execute()
-            )
+            run_result = supabase.table("mouseslip_puzzle_runs").select("*").eq(
+                "player_id", str(player["id"])
+            ).eq("run_date", today).limit(1).execute()
             if not run_result.data:
                 return jsonify({"error": "Puzzle run not found. Reload the puzzle page."}), 409
             run = run_result.data[0]
@@ -110,62 +108,151 @@ def create_mega_blueprint(supabase, require_player, current_player):
             completed_ids = run.get("completed_puzzle_ids") or []
             if puzzle_id in completed_ids:
                 return jsonify({"error": "This puzzle is already completed."}), 409
-
             solution = puzzle.get("solution") or []
             if isinstance(solution, dict):
                 solution = solution.get("moves", [])
             if not isinstance(solution, list) or not solution:
                 return jsonify({"error": "This puzzle has no solution configured yet."}), 503
 
-            attempts = (
-                supabase.table("mouseslip_puzzle_attempts").select("*")
-                .eq("player_id", str(player["id"])).eq("run_id", run["id"])
-                .eq("puzzle_id", puzzle_id).order("created_at").execute()
-            ).data or []
-            step_index = 0
-            for attempt in reversed(attempts):
-                if not attempt.get("correct"):
-                    break
-                step_index += 1
-            # The client may not skip ahead or choose a different solution step.
-            if step_index >= len(solution):
-                step_index = 0
-            step = solution[step_index]
-            expected_intended = step.get("intended", step)
-            acceptable = step.get("acceptable_actual") or [expected_intended]
-            intended_ok = move_matches(expected_intended, intended)
-            actual_ok = any(move_matches(candidate, actual) for candidate in acceptable)
-            correct = intended_ok and actual_ok
-            lost_life = not correct
-            lives = int(run.get("lives_remaining", 10))
-            if lost_life:
-                lives = max(0, lives - 1)
-            supabase.table("mouseslip_puzzle_attempts").insert({
-                "run_id": run["id"], "player_id": str(player["id"]),
-                "puzzle_id": puzzle_id, "intended_move": intended,
-                "actual_move": actual, "correct": correct, "lost_life": lost_life
-            }).execute()
+            def square_coords(square):
+                square = str(square).lower()
+                if len(square) != 2 or square[0] not in "abcdefgh" or square[1] not in "12345678":
+                    raise ValueError("Invalid square.")
+                return 8 - int(square[1]), ord(square[0]) - ord("a")
 
-            completed = False
-            if correct and step_index + 1 >= len(solution):
-                completed = True
+            def move_coords(move):
+                return square_coords(move["from"]), square_coords(move["to"])
+
+            fresh = str(run.get("current_puzzle_id") or "") != puzzle_id
+            if fresh:
+                board = puzzle.get("starting_position")
+                step_index = 0
+                side = puzzle.get("side_to_move", "white")
+                rights = puzzle.get("castling_rights") or {}
+                ep = None
+            else:
+                board = run.get("current_position") or puzzle.get("starting_position")
+                step_index = int(run.get("current_step", 0) or 0)
+                side = run.get("current_side") or puzzle.get("side_to_move", "white")
+                rights = run.get("current_rights") or {}
+                ep_value = run.get("current_en_passant")
+                ep = tuple(ep_value) if isinstance(ep_value, list) and len(ep_value) == 2 else None
+            if not isinstance(board, list) or len(board) != 8 or any(not isinstance(row, list) or len(row) != 8 for row in board):
+                return jsonify({"error": "This puzzle has an invalid starting position."}), 500
+            if step_index >= len(solution):
+                return jsonify({"error": "This puzzle step is already complete."}), 409
+
+            step = solution[step_index]
+            expected_intended = normalise_move(step.get("intended", step))
+            accepted_actual = step.get("acceptable_actual") or [step.get("actual", expected_intended)]
+            if isinstance(accepted_actual, dict):
+                accepted_actual = [accepted_actual]
+            intended_ok = move_matches(expected_intended, intended)
+            actual_ok = any(move_matches(candidate, actual) for candidate in accepted_actual)
+
+            start_square, end_square = move_coords(actual)
+            intended_start, intended_end = move_coords(intended)
+            if start_square != intended_start:
+                return jsonify({"error": "The actual move must use the same starting piece as the intended move."}), 400
+            r, c = start_square
+            nr, nc = end_square
+            piece = board[r][c]
+            if piece == "." or piece_color_fn(piece) != side:
+                return jsonify({"error": "That is not a piece belonging to the side to move."}), 400
+            legal = pseudo_moves_fn(board, r, c, rights, ep)
+            if end_square not in legal or intended_end not in legal:
+                return jsonify({"error": "That intended or actual destination is not legal."}), 400
+
+            if piece.lower() == "n":
+                direction = (intended_end[0] > r) - (intended_end[0] < r)
+                alternatives = [
+                    dest for dest in legal if dest != intended_end
+                    and ((dest[0] > r) - (dest[0] < r)) == direction
+                ]
+            else:
+                alternatives = [
+                    dest for dest in legal if dest != intended_end
+                    and abs(dest[0] - intended_end[0]) <= 1
+                    and abs(dest[1] - intended_end[1]) <= 1
+                ]
+            if alternatives and end_square not in alternatives:
+                return jsonify({"error": "The actual move is not an eligible mouseslip destination."}), 400
+            if not alternatives and end_square != intended_end:
+                return jsonify({"error": "There is no eligible mouseslip for this move."}), 400
+
+            correct = intended_ok and actual_ok
+            lives = int(run.get("lives_remaining", 10))
+            if not correct:
+                lives = max(0, lives - 1)
+                board = puzzle.get("starting_position")
+                step_index = 0
+                side = puzzle.get("side_to_move", "white")
+                rights = puzzle.get("castling_rights") or {}
+                ep = None
+            else:
+                moving_piece = board[r][c]
+                rights = update_castling_rights_fn(rights, moving_piece, start_square, end_square)
+                board, ep, captured = apply_move_fn(board, start_square, end_square, promotion, ep)
+                side = "black" if side == "white" else "white"
+                reply = step.get("opponent_reply") or step.get("reply")
+                if reply:
+                    reply_move = normalise_move(reply)
+                    reply_start, reply_end = move_coords(reply_move)
+                    rr, rc = reply_start
+                    reply_piece = board[rr][rc]
+                    if reply_piece == "." or piece_color_fn(reply_piece) != side:
+                        raise ValueError("Puzzle opponent reply has the wrong side to move.")
+                    reply_legal = pseudo_moves_fn(board, rr, rc, rights, ep)
+                    if reply_end not in reply_legal:
+                        raise ValueError("Puzzle opponent reply is illegal.")
+                    rights = update_castling_rights_fn(rights, reply_piece, reply_start, reply_end)
+                    board, ep, _ = apply_move_fn(
+                        board, reply_start, reply_end, reply_move.get("promotion", "q"), ep
+                    )
+                    side = "black" if side == "white" else "white"
+                step_index += 1
+
+            completed = correct and step_index >= len(solution)
+            if completed:
                 completed_ids = list(completed_ids)
                 completed_ids.append(puzzle_id)
             status = "out_of_lives" if lives == 0 else "active"
-            updated = supabase.table("mouseslip_puzzle_runs").update({
+            update_values = {
                 "lives_remaining": lives,
                 "puzzles_completed": int(run.get("puzzles_completed", 0)) + (1 if completed else 0),
                 "current_puzzle_id": None if completed else puzzle_id,
+                "current_position": board,
+                "current_side": side,
+                "current_rights": rights,
+                "current_en_passant": list(ep) if ep else None,
+                "current_step": step_index,
                 "completed_puzzle_ids": completed_ids,
                 "status": status,
                 "updated_at": datetime.now(riyadh).isoformat()
-            }).eq("id", run["id"]).execute()
+            }
+            if completed:
+                update_values.update({
+                    "current_position": None, "current_side": None,
+                    "current_rights": {}, "current_en_passant": None,
+                    "current_step": 0
+                })
+            updated = supabase.table("mouseslip_puzzle_runs").update(
+                update_values
+            ).eq("id", run["id"]).execute()
+            supabase.table("mouseslip_puzzle_attempts").insert({
+                "run_id": run["id"], "player_id": str(player["id"]),
+                "puzzle_id": puzzle_id, "intended_move": intended,
+                "actual_move": actual, "correct": correct, "lost_life": not correct
+            }).execute()
             return jsonify({
-                "success": True, "correct": correct, "lost_life": lost_life,
+                "success": True, "correct": correct, "lost_life": not correct,
                 "lives_remaining": lives, "puzzle_completed": completed,
-                "step_index": step_index, "retry_from_start": lost_life,
-                "run": updated.data[0] if updated.data else None
+                "step_index": step_index, "retry_from_start": not correct,
+                "board": board, "side_to_move": side,
+                "run": updated.data[0] if updated.data else update_values
             })
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
         except Exception:
             return db_error("recording puzzle attempt")
 
