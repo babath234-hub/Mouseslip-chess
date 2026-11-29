@@ -293,6 +293,8 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <div class="stat-card">Mouseslips<strong id="megaStatSlips">0</strong></div>
             <div class="stat-card">Bot games<strong id="megaStatBotGames">0</strong></div>
             <div class="stat-card">Best survival<strong id="megaStatSurvival">0</strong></div>
+            <div class="stat-card">Puzzle streak<strong id="megaStatPuzzleStreak">0</strong></div>
+            <div class="stat-card">Longest puzzle streak<strong id="megaStatPuzzleBestStreak">0</strong></div>
         </div>
         <p id="megaStatFavourite">Favourite piece: —</p>
         <h3>Win rates by bot difficulty</h3><div id="megaStatBotRates"></div>
@@ -2362,7 +2364,9 @@ async function loadMyProfile(){
             ["Most mouseslips in one game",statistics.max_mouseslips_in_game||0],
             ["Games with a mouseslip",statistics.games_with_mouseslip||0],
             ["Bot games",megaStats.bot_games||0],
-            ["Best Survival run",megaStats.survival_best_round||0]
+            ["Best Survival run",megaStats.survival_best_round||0],
+            ["Current daily puzzle streak",megaStats.puzzle_current_streak||0],
+            ["Longest daily puzzle streak",megaStats.puzzle_longest_streak||0]
         ];
         (megaStats.win_rates_by_bot_difficulty||[]).forEach(row=>{
             profileStats.push(["Bot difficulty "+row.difficulty+" win rate",row.win_rate+"% ("+row.wins+"/"+row.games+")"]);
@@ -3198,6 +3202,8 @@ async function loadMegaProfileStats(){
         document.getElementById("megaStatSlips").textContent=data.total_mouseslips||0;
         document.getElementById("megaStatBotGames").textContent=data.bot_games||0;
         document.getElementById("megaStatSurvival").textContent=data.survival_best_round||0;
+        document.getElementById("megaStatPuzzleStreak").textContent=data.puzzle_current_streak||0;
+        document.getElementById("megaStatPuzzleBestStreak").textContent=data.puzzle_longest_streak||0;
         const names={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
         document.getElementById("megaStatFavourite").textContent="Favourite piece: "+(names[data.favourite_piece]||"—");
         const botRates=data.win_rates_by_bot_difficulty||[];
