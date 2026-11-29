@@ -1376,7 +1376,8 @@ def customization():
 
             settings = result.data[0] if result.data else {
                 "board_theme": "classic",
-                "piece_theme": "classic"
+                "piece_theme": "classic",
+                "background_theme": "midnight"
             }
 
             return jsonify({
@@ -1392,9 +1393,14 @@ def customization():
         pieces = str(
             data.get("piece_theme", "classic")
         )
+        background = str(data.get("background_theme", "midnight"))
 
         allowed_boards = {
-            "classic", "blue", "green", "purple", "dark"
+            "classic", "blue", "green", "purple", "dark",
+            "wood", "red", "teal", "marble"
+        }
+        allowed_backgrounds = {
+            "midnight", "slate", "forest", "sand", "violet"
         }
 
         allowed_pieces = {
@@ -1411,10 +1417,16 @@ def customization():
                 "error": "Invalid piece theme."
             }), 400
 
+        if background not in allowed_backgrounds:
+            return jsonify({
+                "error": "Invalid background theme."
+            }), 400
+
         values = {
             "player_id": player["id"],
             "board_theme": board,
-            "piece_theme": pieces
+            "piece_theme": pieces,
+            "background_theme": background
         }
 
         existing = (
