@@ -152,6 +152,15 @@ grant usage on schema public to service_role;
 grant select, insert, update, delete on table public.player_profiles to service_role;
 
 
+-- Ensure the existing customisation table is present for fresh installations.
+create table if not exists public.player_customizations (
+    player_id text primary key,
+    board_theme text not null default 'classic',
+    piece_theme text not null default 'classic'
+);
+
 -- Persist a site background choice alongside existing board and piece themes.
 alter table public.player_customizations
     add column if not exists background_theme text not null default 'midnight';
+alter table public.player_customizations enable row level security;
+grant select, insert, update, delete on table public.player_customizations to service_role;
