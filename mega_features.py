@@ -413,13 +413,16 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             if not isinstance(survival_rounds, int) or not 0 <= survival_rounds <= 10000:
                 return jsonify({"error": "Survival round count is invalid."}), 400
             slips = data.get("mouseslips", 0)
+            king_captures = data.get("king_captures", 0)
             if not isinstance(slips, int) or not 0 <= slips <= move_count:
                 return jsonify({"error": "Mouseslip count is invalid."}), 400
+            if not isinstance(king_captures, int) or not 0 <= king_captures <= move_count:
+                return jsonify({"error": "King capture count is invalid."}), 400
             result = supabase.table("mouseslip_bot_game_results").insert({
                 "player_id": str(player["id"]), "game_mode": mode,
                 "bot_difficulty": difficulty, "player_color": player_color,
                 "won": won, "move_count": move_count, "mouseslips": slips,
-                "survival_rounds": survival_rounds,
+                "king_captures": king_captures, "survival_rounds": survival_rounds,
                 "created_at": datetime.now(riyadh).isoformat()
             }).execute()
             check_player_achievements_fn(str(player["id"]))
