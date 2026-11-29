@@ -1304,7 +1304,12 @@ function handleSquareClick(r,c){
     lastIntendedMove=null;
     const promotion=board[start[0]][start[1]].toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)?slipPromotion(requestedPromotion()):"q";
     const captured=applyLocalMove(start,slipped,promotion);
-    playGameSound(slipped[0]!==intended[0]||slipped[1]!==intended[1]?"slip":captured&&captured!=="."?"capture":"move");
+    playMoveSounds({
+        slipped:slipped[0]!==intended[0]||slipped[1]!==intended[1],
+        captured:!!(captured&&captured!=="."),
+        is_castle:board[start[0]][start[1]].toLowerCase()==="k"&&Math.abs(slipped[1]-start[1])===2,
+        promotion:board[start[0]][start[1]].toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)
+    });
     currentTurn=movingColor==="white"?"black":"white";
     if(movingColor===myColor&&botIncrement){
         if(movingColor==="white")whiteTime+=botIncrement;else blackTime+=botIncrement;
@@ -1865,7 +1870,7 @@ socket.on("move_made",data=>{
     if(data.move){
         const from=parseSquare(data.move.from),to=parseSquare(data.move.to);
         if(from&&to)lastMove={from,to};
-        playGameSound(data.move.slipped?"slip":data.move.captured?"capture":"move");
+        playMoveSounds(data.move);
     }
     selectedSquare=null;legalSquares=[];
     renderBoard();updateClocks();
@@ -1969,6 +1974,19 @@ function playGameSound(kind){
         oscillator.connect(gain);gain.connect(audioContext.destination);
         oscillator.start();oscillator.stop(audioContext.currentTime+0.16);
     }catch(_){}
+}
+function playMoveSounds(move){
+    if(!move)return;
+    if(move.is_castle){playGameSound("castle");return}
+    if(move.promotion){playGameSound("promotion");return}
+    if(move.captured&&move.slipped){
+        playGameSound("capture");
+        setTimeout(()=>playGameSound("slip"),150);
+        return;
+    }
+    if(move.captured){playGameSound("capture");return}
+    if(move.slipped){playGameSound("slip");return}
+    playGameSound("move");
 }
 function renderMoveList(){
     const target=document.getElementById("moveList");if(!target)return;
