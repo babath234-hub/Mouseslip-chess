@@ -992,8 +992,19 @@ function applyLocalMove(start,end,promotion="q"){
     }else board[nr][nc]=piece;
     lastMove={from:start,to:end};
     const intendedSquare=window.lastIntendedSquare||squareName(nr,nc);
-    gameMoves.push({from:squareName(r,c),to:squareName(nr,nc),piece,captured,intended_to:intendedSquare,slipped:intendedSquare!==squareName(nr,nc)});
-    window.lastIntendedSquare=null;
+    const slipDetails=window.lastSlipDetails||{eligible:[],all:[]};
+    const eligibleNames=(slipDetails.eligible||[]).map(move=>squareName(move[0],move[1]));
+    const allNames=(slipDetails.all||[]).map(move=>squareName(move[0],move[1]));
+    const excludedNames=allNames.filter(square=>square!==intendedSquare&&!eligibleNames.includes(square));
+    gameMoves.push({
+        from:squareName(r,c),to:squareName(nr,nc),piece,captured,
+        intended_to:intendedSquare,slipped:intendedSquare!==squareName(nr,nc),
+        eligible_destinations:eligibleNames,
+        excluded_destinations:excludedNames.map(square=>({square,reason:type==="n"?"Knight exception: behind or different rank direction.":"Not adjacent to the intended destination."})),
+        slip_probability:eligibleNames.length?1/eligibleNames.length:0,
+        slip_explanation:eligibleNames.length?eligibleNames.length+" eligible alternative destination(s).":"No eligible alternative existed; the intended square was used."
+    });
+    window.lastIntendedSquare=null;window.lastSlipDetails=null;
     renderMoveList();
     return captured;
 }
@@ -1010,20 +1021,23 @@ function slipPromotion(intended="q"){
 function randomPromotion(){return slipPromotion(["q","r","b","n"][Math.floor(Math.random()*4)])}
 
 // MOUSESLIP
-function chooseSlip(start,intended,destinations,slipChance=1){
-    if(!destinations.length)return intended;
-    // The optional chance is used only for the bot; human moves keep the normal rule.
-    if(Math.random()>=slipChance)return intended;
+function eligibleSlipDestinations(start,intended,destinations){
     const piece=board[start[0]][start[1]],isKnight=piece.toLowerCase()==="n";
     let alternatives=destinations.filter(move=>
         (move[0]!==intended[0]||move[1]!==intended[1])&&
-        (isKnight||
-            (Math.abs(move[0]-intended[0])<=1&&Math.abs(move[1]-intended[1])<=1))
+        (isKnight||(Math.abs(move[0]-intended[0])<=1&&Math.abs(move[1]-intended[1])<=1))
     );
     if(isKnight){
         const intendedDirection=Math.sign(intended[0]-start[0]);
         alternatives=alternatives.filter(move=>Math.sign(move[0]-start[0])===intendedDirection);
     }
+    return alternatives;
+}
+function chooseSlip(start,intended,destinations,slipChance=1){
+    if(!destinations.length)return intended;
+    // The optional chance is used only for the bot; human moves keep the normal rule.
+    if(Math.random()>=slipChance)return intended;
+    const alternatives=eligibleSlipDestinations(start,intended,destinations);
     if(!alternatives.length)return intended;
     // Mouseslip is guaranteed whenever an eligible alternative exists.
     return alternatives[Math.floor(Math.random()*alternatives.length)];
@@ -1188,9 +1202,12 @@ function handleSquareClick(r,c){
         renderBoard();return;
     }
     const start=selectedSquare;
+    const eligible=eligibleSlipDestinations(start,intended,legalSquares);
+    const allDestinations=legalSquares.map(move=>move.slice());
     const slipped=chooseSlip(start,intended,legalSquares);
     selectedSquare=null;legalSquares=[];
     window.lastIntendedSquare=squareName(intended[0],intended[1]);
+    window.lastSlipDetails={eligible,all:allDestinations};
     if(gameMode==="online"){
         const promotion=board[start[0]][start[1]].toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)?requestedPromotion():"q";
         socket.emit("online_move",{
