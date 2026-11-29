@@ -348,7 +348,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
     <div class="panel">
         <h2>Customise Your Game</h2>
         <label>Board theme</label>
-        <select id="boardTheme"><option value="classic">Classic</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Purple</option><option value="dark">Dark</option></select>
+        <select id="boardTheme"><option value="classic">Classic</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Purple</option><option value="dark">Dark</option><option value="wood">Wood</option><option value="red">Red</option><option value="teal">Teal</option><option value="marble">Marble</option></select>
         <label>Piece theme</label>
         <select id="pieceTheme"><option value="classic">Classic</option><option value="modern">Modern</option><option value="simple">Simple</option></select>
         <button class="primary" onclick="saveCustomization()">Save Customisation</button>
@@ -1885,7 +1885,7 @@ function playGameSound(kind){
         audioContext=audioContext||new AudioClass();
         if(audioContext.state==="suspended")audioContext.resume();
         const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
-        const tones={move:440,capture:270,slip:660,end:790};
+        const tones={move:440,capture:270,slip:660,end:790,castle:520,promotion:880};
         oscillator.frequency.value=tones[kind]||440;oscillator.type="sine";
         gain.gain.setValueAtTime(0.0001,audioContext.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.07,audioContext.currentTime+0.015);
