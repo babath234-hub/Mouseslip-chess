@@ -708,7 +708,31 @@ def player_profile(username):
             }), 404
 
         player = result.data[0]
-        stats = get_combined_player_stats(player["id"])
+        stats = dict(get_combined_player_stats(player["id"]))
+        bot_results = supabase.table("mouseslip_bot_game_results").select(
+            "id,game_mode,bot_difficulty,won,mouseslips,king_captures,survival_rounds,created_at"
+        ).eq("player_id", str(player["id"])).order("created_at", desc=True).limit(500).execute().data or []
+        bot_games = len(bot_results)
+        bot_wins = sum(1 for item in bot_results if item.get("won"))
+        bot_slips = sum(int(item.get("mouseslips", 0) or 0) for item in bot_results)
+        stats["games_played"] = int(stats.get("games_played", 0) or 0) + bot_games
+        stats["wins"] = int(stats.get("wins", 0) or 0) + bot_wins
+        stats["losses"] = max(0, stats["games_played"] - stats["wins"])
+        stats["win_rate"] = round((stats["wins"] / stats["games_played"]) * 100, 1) if stats["games_played"] else 0
+        stats["mouseslips"] = int(stats.get("mouseslips", 0) or 0) + bot_slips
+        stats["bot_games"] = bot_games
+        stats["bot_win_rates"] = {}
+        for item in bot_results:
+            key = str(item.get("bot_difficulty", 1))
+            value = stats["bot_win_rates"].setdefault(key, {"games": 0, "wins": 0})
+            value["games"] += 1
+            value["wins"] += 1 if item.get("won") else 0
+        for value in stats["bot_win_rates"].values():
+            value["win_rate"] = round((value["wins"] / value["games"]) * 100, 1) if value["games"] else 0
+        stats["survival_best_round"] = max(
+            (int(item.get("survival_rounds", 0) or 0) for item in bot_results if item.get("game_mode") == "survival"),
+            default=0
+        )
 
         all_players = (
             supabase.table("players")
@@ -794,7 +818,8 @@ def player_profile(username):
             "stats": stats,
             "achievements": achievement_rows,
             "killer_progress": killer_progress,
-            "history": history_result.data or []
+            "history": history_result.data or [],
+            "bot_history": bot_results
         })
 
     except Exception:
