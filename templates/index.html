@@ -138,8 +138,25 @@ footer{text-align:center;color:var(--muted);padding:25px;font-size:13px}
 }
 
 @media(max-width:600px){
-header{padding:12px}.container{width:96%;margin:14px auto}
-.panel{padding:14px}#tournamentBracket{grid-template-columns:repeat(5,160px)}
+header{padding:12px;justify-content:center}
+#accountBar{width:100%;justify-content:center;gap:7px}
+.container{width:96%;margin:14px auto}
+.panel{padding:14px;overflow-wrap:anywhere}
+#tournamentBracket{grid-template-columns:repeat(5,160px)}
+.button-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.menu-button{padding:14px 10px;min-height:84px;font-size:15px}
+.menu-button span{font-size:12px}
+.row>*{min-width:100%}
+.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat-card{padding:12px}
+.stat-card strong{font-size:22px}
+#boardArea{width:100%;margin:10px auto}
+.square{font-size:clamp(19px,8vw,42px)}
+#globalBackButton{bottom:8px;left:8px;padding:10px 13px}
+}
+@media(max-width:360px){
+.button-grid{grid-template-columns:1fr}
+#accountBar button{padding:8px 10px}
 }
 </style>
 </head>
