@@ -204,6 +204,11 @@ create table if not exists public.mouseslip_bot_game_results (
 );
 create index if not exists mouseslip_bot_results_player_idx
     on public.mouseslip_bot_game_results (player_id, created_at desc);
+
+-- Preserve the original setup for replaying local bot, training and survival games.
+alter table public.mouseslip_bot_game_results
+    add column if not exists starting_position jsonb,
+    add column if not exists starting_side text not null default 'white';
 alter table public.mouseslip_bot_game_results enable row level security;
 grant select, insert, update, delete on table public.mouseslip_bot_game_results to service_role;
 
