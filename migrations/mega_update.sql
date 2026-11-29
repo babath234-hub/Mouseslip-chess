@@ -211,3 +211,8 @@ alter table public.mouseslip_puzzle_runs
 
 -- Optional castling rights for authored puzzle positions.
 alter table public.mouseslip_puzzles add column if not exists castling_rights jsonb not null default '{}'::jsonb;
+
+
+-- Upgrade the difficulty range safely if the bot-results table already existed.
+alter table public.mouseslip_bot_game_results drop constraint if exists mouseslip_bot_game_results_bot_difficulty_check;
+alter table public.mouseslip_bot_game_results add constraint mouseslip_bot_game_results_bot_difficulty_check check (bot_difficulty between 1 and 6);
