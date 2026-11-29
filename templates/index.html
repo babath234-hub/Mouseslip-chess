@@ -163,6 +163,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <button class="menu-button" onclick="openHallOfFame()">Hall of Fame<span>All-time records</span></button>
             <button class="menu-button" onclick="showScreen('dailyScreen');loadDailyChallenge()">Daily Challenge<span>See today's challenge</span></button>
             <button class="menu-button" onclick="showScreen('rulesScreen')">How to Play<span>Learn the rules</span></button>
+            <button class="menu-button" onclick="showScreen('academyScreen')">Mouseslip Academy<span>Lessons, strategy and examples</span></button>
         </div>
     </div>
     <div class="panel">
@@ -433,6 +434,25 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <textarea id="feedbackInput" maxlength="2000" placeholder="Your feedback..."></textarea>
         <button class="secondary" onclick="sendFeedback()">Send Private Feedback</button>
         <div id="feedbackMessage"></div>
+    </div>
+</section>
+
+<section id="academyScreen" class="screen">
+    <div class="panel">
+        <h2>Mouseslip Academy</h2>
+        <p>Learn the rules step by step, with examples of eligible and ineligible destinations.</p>
+        <div class="academy-grid">
+            <article class="academy-card"><h3>Basic mouseslips</h3><p>You choose an intended legal destination. If another legal destination qualifies as nearby, the game selects an eligible alternative at random.</p></article>
+            <article class="academy-card"><h3>The one-option rule</h3><p>If no other legal destination qualifies, the piece moves to the intended square. Mouseslips never create illegal moves.</p></article>
+            <article class="academy-card"><h3>Knights</h3><p>A knight's slip must follow the same rank direction as the intended move. It cannot slip behind the starting point or reverse direction.</p></article>
+            <article class="academy-card"><h3>Pawns</h3><p>A pawn's legal one-square and two-square advances are checked normally. A two-square move from its starting rank may slip to a nearby legal one-square destination.</p></article>
+            <article class="academy-card"><h3>Captures and en passant</h3><p>Captures can also slip. En passant is available only when its normal conditions are met, and a slipped destination must still be legal.</p></article>
+            <article class="academy-card"><h3>Castling</h3><p>Castling is a special king move. It is available only while the relevant castling rights and empty-square conditions remain valid; king and rook move together.</p></article>
+            <article class="academy-card"><h3>Promotion</h3><p>A pawn reaching the last rank promotes to a queen, rook, bishop or knight. The selected promotion can itself slip to a different promotion piece.</p></article>
+            <article class="academy-card"><h3>Winning</h3><p>Mouseslip Chess uses king capture. Capture the opposing king to win; normal checkmate is not the win condition.</p></article>
+            <article class="academy-card"><h3>Strategy</h3><p>Consider every eligible destination before moving. Avoid plans that depend on one exact square when another eligible square could leave a piece exposed.</p></article>
+        </div>
+        <button class="secondary" onclick="showScreen('homeScreen')">Back to Home</button>
     </div>
 </section>
 
