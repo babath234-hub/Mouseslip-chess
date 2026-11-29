@@ -995,7 +995,8 @@ async function viewPublicProfile(username){
 }
 
 // BOT GAME
-function startBotGame(){
+function startBotGame(forSurvival=false){
+    if(!forSurvival)survivalActive=false;
     clearBoardArrows();
     if(!currentUser){showScreen("accountScreen");showMessage("accountMessage","Log in before playing.");return}
     botGeneration++;botThinking=false;
@@ -1315,7 +1316,7 @@ function handleSquareClick(r,c){
     clearBoardArrows();
     if(gameOver||gameMode==="spectator")return;
     const piece=board[r][c];
-    if((gameMode==="online"||gameMode==="bot"||gameMode==="dailyChallenge")&&currentTurn!==myColor)return;
+    if((gameMode==="online"||gameMode==="bot"||gameMode==="dailyChallenge"||gameMode==="survival")&&currentTurn!==myColor)return;
     if(!selectedSquare){
         if(piece!=="."&&colorOf(piece)===currentTurn){
             selectedSquare=[r,c];legalSquares=getLegalMoves(r,c);renderBoard();
@@ -2816,7 +2817,7 @@ function startSurvivalGame(){
     document.getElementById("botDifficulty").value="1";
     document.getElementById("botSeconds").value="0";
     document.getElementById("botIncrement").value="0";
-    startBotGame();
+    startBotGame(true);
     gameMode="survival";
     document.getElementById("gameTitle").textContent="Survival Mode — Round 1";
     document.getElementById("gameOpponent").textContent="Bot — Easy";
@@ -2827,7 +2828,7 @@ function continueSurvivalRound(){
     const difficulty=Math.min(4,Math.ceil(survivalRound/2));
     document.getElementById("botDifficulty").value=String(difficulty);
     document.getElementById("survivalStatus").textContent="Round "+survivalRound+" — "+(["","Easy","Normal","Hard","Expert"][difficulty])+" bot.";
-    startBotGame();
+    startBotGame(true);
     gameMode="survival";
     document.getElementById("gameTitle").textContent="Survival Mode — Round "+survivalRound;
     document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert"][difficulty]);
