@@ -2148,7 +2148,7 @@ socket.on("match_found",data=>{
     document.getElementById("gameTitle").textContent=data.tournament?"Tournament Match":data.rated?"Rated Online Game":"Private Game";
     setGameOpponent(data.opponent||"Opponent");
     lastGameResultText="";
-    const status=document.getElementById("gameStatus");if(status)status.textContent=currentTurn===myColor?"Your turn":"Bot is thinking...";
+    const status=document.getElementById("gameStatus");if(status)status.textContent=currentTurn===myColor?"Your turn":"Waiting for opponent...";
     document.getElementById("gameChatPanel").classList.remove("hidden");
     document.getElementById("restartGameButton").classList.remove("hidden");
     document.getElementById("resignGameButton").classList.remove("hidden");
