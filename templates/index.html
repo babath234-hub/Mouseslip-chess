@@ -110,7 +110,6 @@ nav button{background:var(--panel2);border:1px solid var(--border);color:white;p
 .academy-card h3{margin-top:0}
 .chat-line{padding:5px 0;border-bottom:1px solid #293146}
 #gameStatus{text-align:center;font-weight:bold;margin:12px}
-#lastGameResult{text-align:center;padding:10px;margin:10px 0;background:#182131;border:1px solid #52627a;border-radius:9px;font-weight:700;color:#f4d58a}
 #onlinePlayerCount{font-size:12px;color:#b8c7dc;white-space:nowrap;padding:7px 9px;background:#182131;border:1px solid #354258;border-radius:8px}
 #tournamentBracket{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:12px;overflow-x:auto}
 .round-column{min-width:150px;background:#151b29;padding:10px;border-radius:9px}
@@ -701,7 +700,6 @@ header{padding:12px;justify-content:center}
                 <span class="clock-turn"></span>
             </div>
         </div>
-        <div id="lastGameResult" class="hidden" aria-live="polite"></div>
         <div id="gameStatus">Your turn</div>
         <div id="boardArea"><div id="board"></div><svg id="arrowLayer"></svg></div>
         <div class="panel" id="moveListPanel"><h3>Move list</h3><p id="liveSlipStats" class="muted">Mouseslips this game: 0</p><div id="moveList" class="muted">Moves will appear here.</div></div>
@@ -1130,7 +1128,8 @@ function startBotGame(forSurvival=false){
     whiteTime=botTime;blackTime=botTime;gameStartTime=Date.now();
     document.getElementById("gameTitle").textContent="Play Against Bot";
     document.getElementById("gameOpponent").textContent="Bot — Difficulty "+botDifficulty;
-    restoreLastGameResult();
+    lastGameResultText="";
+    const status=document.getElementById("gameStatus");if(status)status.textContent=currentTurn===myColor?"Your turn":"Bot is thinking...";
     showScreen("gameScreen");renderBoard();startClock();
     if(currentTurn!==myColor)setTimeout(botMove,500);
 }
@@ -1683,10 +1682,16 @@ function getStockfishWorker(){
                 worker.postMessage("isready");
             }else if(line==="readyok"&&!ready){
                 ready=true;clearTimeout(startupTimer);resolve(worker);
+            }else if(line.startsWith("info ")&&stockfishPending&&stockfishPending.withScore){
+                const multipv=line.match(/\bmultipv (\d+)/);
+                const score=line.match(/\bscore (cp|mate) (-?\d+)\b/);
+                if((!multipv||Number(multipv[1])===1)&&score&&!/\b(lowerbound|upperbound)\b/.test(line)){
+                    stockfishPending.score={type:score[1],value:Number(score[2])};
+                }
             }else if(line.startsWith("bestmove ")&&stockfishPending){
                 const pending=stockfishPending;stockfishPending=null;
                 const move=line.split(" ")[1];
-                pending.resolve(move==="(none)"?null:move);
+                pending.resolve(pending.withScore?{move:move==="(none)"?null:move,score:pending.score}:move==="(none)"?null:move);
             }
         };
         worker.onerror=event=>{
@@ -1720,6 +1725,7 @@ async function requestStockfishMove(){
         5:{skill:20,depth:22},
         6:{skill:20,depth:24}
     }[Number(botDifficulty)]||{skill:5,depth:8};
+    worker.postMessage("setoption name UCI_LimitStrength value false");
     worker.postMessage("setoption name Skill Level value "+settings.skill);
     worker.postMessage("position fen "+boardToStockfishFEN());
     return new Promise((resolve,reject)=>{
@@ -1768,6 +1774,94 @@ async function chooseStockfishBotMove(){
         return null;
     }
 }
+async function requestStockfishEvaluation(fen,depth){
+    const worker=await getStockfishWorker();
+    worker.postMessage("setoption name UCI_LimitStrength value false");
+    worker.postMessage("setoption name Skill Level value 20");
+    worker.postMessage("position fen "+fen);
+    return new Promise((resolve,reject)=>{
+        if(stockfishPending){reject(new Error("Stockfish is already thinking."));return;}
+        stockfishPending={resolve,reject,withScore:true,score:null};
+        worker.postMessage("go depth "+depth);
+    });
+}
+function simulateSlipPosition(move,destination){
+    const saved={
+        board:copyBoard(board),turn:currentTurn,ep:localEnPassant,
+        rights:{...localCastlingRights},lastMove:lastMove?{from:lastMove.from.slice(),to:lastMove.to.slice()}:null,
+        moveCount:gameMoves.length,intended:window.lastIntendedSquare,slip:window.lastSlipDetails
+    };
+    const movingColor=currentTurn;
+    window.lastIntendedSquare=squareName(move.to[0],move.to[1]);
+    window.lastSlipDetails={eligible:[],all:[]};
+    const captured=applyLocalMove(move.from,destination,"q");
+    currentTurn=movingColor==="white"?"black":"white";
+    const fen=boardToStockfishFEN();
+    const opponentMoves=allMovesFor(currentTurn);
+    const movingMoves=allMovesFor(movingColor);
+    let enemyKing=null;
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+        if(board[r][c]!=="."&&colorOf(board[r][c])!==movingColor&&board[r][c].toLowerCase()==="k")enemyKing=[r,c];
+    }
+    const givesCheck=!!enemyKing&&movingMoves.some(candidate=>candidate.to[0]===enemyKing[0]&&candidate.to[1]===enemyKing[1]);
+    const movedPiece=board[destination[0]][destination[1]];
+    const values={p:100,n:320,b:330,r:500,q:900,k:20000};
+    const movedValue=values[(movedPiece||"q").toLowerCase()]||0;
+    const lowerValueAttackers=opponentMoves.filter(candidate=>
+        candidate.to[0]===destination[0]&&candidate.to[1]===destination[1]&&
+        (values[(board[candidate.from[0]][candidate.from[1]]||"q").toLowerCase()]||0)<movedValue
+    );
+    const staticScore=evaluateBotPosition()*(movingColor==="white"?1:-1);
+    board=saved.board;currentTurn=saved.turn;localEnPassant=saved.ep;
+    localCastlingRights=saved.rights;lastMove=saved.lastMove;
+    gameMoves.length=saved.moveCount;
+    window.lastIntendedSquare=saved.intended;window.lastSlipDetails=saved.slip;
+    renderMoveList();
+    return {fen,captured,givesCheck,lowerValueAttackers,staticScore};
+}
+function randomSlipChoice(candidates){
+    return candidates[Math.floor(Math.random()*candidates.length)];
+}
+async function chooseBotSlipDestination(move,alternatives){
+    if(!alternatives.length)return move.to;
+    const level=Number(botDifficulty);
+    // Easy (about 500 Elo): tunnel vision for captures/checks; ignores defenders.
+    if(level<=1){
+        const priority=[];
+        for(const square of alternatives){
+            const position=simulateSlipPosition(move,square);
+            if((position.captured&&position.captured!==".")||position.givesCheck)priority.push(square);
+        }
+        return randomSlipChoice(priority.length?priority:alternatives);
+    }
+    // Normal (about 1500 Elo): avoid a lower-value piece winning the moved piece when possible.
+    if(level===2){
+        const safe=alternatives.filter(square=>simulateSlipPosition(move,square).lowerValueAttackers.length===0);
+        return randomSlipChoice(safe.length?safe:alternatives);
+    }
+    // Hard: quick engine evaluation. Expert and higher: full-strength, deeper evaluation of every slip square.
+    const depth=level===3?6:(level===4?10:(level===5?12:14));
+    let bestSquare=alternatives[0],bestScore=-Infinity;
+    for(const square of alternatives){
+        const position=simulateSlipPosition(move,square);
+        let score=position.staticScore;
+        try{
+            const result=await requestStockfishEvaluation(position.fen,depth);
+            if(result&&result.score){
+                if(result.score.type==="mate"){
+                    score=result.score.value>0?-100000+Math.abs(result.score.value):100000-Math.abs(result.score.value);
+                }else{
+                    // Stockfish reports the score from the next side-to-move's perspective.
+                    score=-result.score.value;
+                }
+            }
+        }catch(error){
+            console.warn("Stockfish slip evaluation failed; using the local position score.",error);
+        }
+        if(score>bestScore){bestScore=score;bestSquare=square;}
+    }
+    return bestSquare;
+}
 async function botMove(){
     if(gameOver||(gameMode!=="bot"&&gameMode!=="dailyChallenge"&&gameMode!=="survival")||currentTurn===myColor||botThinking)return;
     botThinking=true;
@@ -1787,13 +1881,15 @@ async function botMove(){
             return;
         }
         const destinations=getLegalMoves(move.from[0],move.from[1]);
-        const botSlipChance=Number(botDifficulty)===3?0.60:Number(botDifficulty)===4?0.50:Number(botDifficulty)===5?0.40:Number(botDifficulty)>=6?0.30:1;
+        const alternatives=eligibleSlipDestinations(move.from,move.to,destinations);
         const isKingCapture=board[move.to[0]][move.to[1]].toLowerCase()==="k";
-        // Never let a Mouseslip turn an immediate winning king capture into a different move.
-        const destination=isKingCapture?move.to:chooseSlip(move.from,move.to,destinations,botSlipChance);
+        // Brain one selects the intended move. Brain two can only choose an eligible slip square.
+        const destination=isKingCapture?move.to:(alternatives.length?await chooseBotSlipDestination(move,alternatives):move.to);
+        if(generation!==botGeneration||startedAt!==gameStartTime||mode!==gameMode||turn!==currentTurn||gameOver)return;
         const movingColor=currentTurn;
         lastIntendedMove=null;
         window.lastIntendedSquare=squareName(move.to[0],move.to[1]);
+        window.lastSlipDetails={eligible:alternatives,all:destinations};
         const captured=applyLocalMove(move.from,destination,randomPromotion());
         if(movingColor!==myColor&&(destination[0]!==move.to[0]||destination[1]!==move.to[1])){
             lastIntendedMove={from:move.from,to:move.to};
@@ -1835,7 +1931,6 @@ function endLocalGame(winner,reason){
         const achieved=result===currentDailyChallenge.goal;
         lastGameResultText=(achieved?"Challenge achieved! ":"Challenge finished. ")+ "Result: "+result+" — "+reason;
         document.getElementById("gameStatus").textContent=lastGameResultText;
-        showLastGameResult();
         if(achieved){
             api("/api/daily-challenge/complete",{method:"POST",body:JSON.stringify({})})
                 .then(()=>showMessage("dailyMessage","Challenge completed!"))
@@ -1861,34 +1956,21 @@ function endLocalGame(winner,reason){
             lastGameResultText="Round "+survivalRound+" survived!";
             document.getElementById("gameStatus").textContent=lastGameResultText;
             document.getElementById("survivalStatus").textContent="You survived "+survivalRound+" round(s). Continue to the next challenge.";
-            const banner=document.getElementById("lastGameResult");
-            banner.classList.remove("hidden");
-            banner.innerHTML="";
-            const label=document.createElement("span");label.textContent=lastGameResultText+" ";
+            const status=document.getElementById("survivalStatus");
+            status.textContent="You survived "+survivalRound+" round(s). Continue to the next challenge. ";
             const button=document.createElement("button");button.className="primary";button.textContent="Next round";button.onclick=continueSurvivalRound;
-            banner.append(label,button);
+            status.append(button);
         }else{
             survivalActive=false;
             lastGameResultText="Survival ended after "+Math.max(0,survivalRound-1)+" completed round(s).";
             document.getElementById("gameStatus").textContent=lastGameResultText+" — "+reason;
             document.getElementById("survivalStatus").textContent=lastGameResultText;
-            showLastGameResult();
-        }
+            }
         return;
     }
     lastGameResultText=(winner===myColor?"You win!":"You lose!")+" — "+reason;
     document.getElementById("gameStatus").textContent=lastGameResultText;
-    showLastGameResult();
 }
-function showLastGameResult(){
-    const banner=document.getElementById("lastGameResult");
-    if(!banner)return;
-    if(!lastGameResultText){banner.classList.add("hidden");return}
-    banner.textContent="Previous game: "+lastGameResultText;
-    banner.classList.remove("hidden");
-}
-function restoreLastGameResult(){showLastGameResult()}
-
 // CLOCKS
 function formatTime(seconds){
     if(seconds<=0)return "0:00";
@@ -2065,7 +2147,8 @@ socket.on("match_found",data=>{
     whiteTime=gameUnlimited?0:Number(data.seconds);blackTime=gameUnlimited?0:Number(data.seconds);
     document.getElementById("gameTitle").textContent=data.tournament?"Tournament Match":data.rated?"Rated Online Game":"Private Game";
     setGameOpponent(data.opponent||"Opponent");
-    restoreLastGameResult();
+    lastGameResultText="";
+    const status=document.getElementById("gameStatus");if(status)status.textContent=currentTurn===myColor?"Your turn":"Bot is thinking...";
     document.getElementById("gameChatPanel").classList.remove("hidden");
     document.getElementById("restartGameButton").classList.remove("hidden");
     document.getElementById("resignGameButton").classList.remove("hidden");
@@ -2129,7 +2212,6 @@ socket.on("match_result",data=>{
     const won=data.winner===myColor;
     lastGameResultText=(isDraw?"Draw":won?"You won!":"You lost!")+" — "+(data.reason||"Game finished");
     document.getElementById("gameStatus").textContent=lastGameResultText;
-    showLastGameResult();
     playGameSound("end");
     document.getElementById("drawOfferButton").classList.add("hidden");
     if(gameMode==="online"&&!isTournamentGame)document.getElementById("rematchButton").classList.remove("hidden");
@@ -3003,7 +3085,6 @@ function startMegaPuzzle(puzzleId){
     document.getElementById("restartGameButton").classList.add("hidden");
     document.getElementById("resignGameButton").classList.add("hidden");
     document.getElementById("rematchButton").classList.add("hidden");
-    document.getElementById("lastGameResult").classList.add("hidden");
     showScreen("gameScreen");renderBoard();updateClocks();
 }
 async function submitMegaPuzzleMove(start,intended,actual){
@@ -3028,8 +3109,6 @@ async function submitMegaPuzzleMove(start,intended,actual){
             if(data.puzzle_completed){
                 gameOver=true;
                 document.getElementById("gameStatus").textContent="Puzzle solved! Your remaining lives carry over to the next puzzle.";
-                const banner=document.getElementById("lastGameResult");
-                banner.classList.remove("hidden");banner.textContent="Puzzle completed successfully.";
                 loadMegaHub();
             }else{
                 document.getElementById("gameStatus").textContent="Correct move and correct mouseslip. Continue the solution.";
