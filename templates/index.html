@@ -1817,8 +1817,7 @@ function endLocalGame(winner,reason){
         api("/api/mega/bot-results",{method:"POST",body:JSON.stringify({
             game_mode:gameMode,bot_difficulty:Number(botDifficulty)||1,
             player_color:myColor,won:winner===myColor,
-            move_count:playerMoves.length,mouseslips:slips,
-            king_captures:playerMoves.filter(move=>move.captured&&String(move.captured).toLowerCase()==="k").length,
+            moves:gameMoves,
             survival_rounds:gameMode==="survival"?Math.max(0,survivalRound-1):0
         })}).catch(error=>console.warn("Could not save bot game statistics:",error.message));
     }
