@@ -2017,8 +2017,34 @@ def make_move(
     ):
         captured_piece = board[r][nc]
 
+    # Keep a complete explanation with every move so the move list,
+    # analysis panel and replay can reproduce why the destination was eligible.
+    all_destinations = list(destinations)
+    eligible_destinations = list(alternatives)
+    excluded_destinations = []
+    for destination in all_destinations:
+        if destination == intended_end:
+            continue
+        if destination in eligible_destinations:
+            continue
+        if piece.lower() == "n":
+            reason = "Knight exception: this square moves behind or in a different rank direction."
+        else:
+            reason = "This square is not adjacent to the intended destination."
+        excluded_destinations.append({
+            "square": square_name(destination[0], destination[1]),
+            "reason": reason
+        })
+
     # The server determines whether the move slipped.
     slipped = intended_end != end
+    probability = (1 / len(eligible_destinations)) if eligible_destinations else 0
+    slip_explanation = (
+        f"{len(eligible_destinations)} eligible alternative destination(s); "
+        f"each had a {probability:.1%} selection chance."
+        if eligible_destinations else
+        "No eligible alternative destination existed, so the intended square was used."
+    )
 
     new_board, new_ep, _ = apply_move(
         board,
@@ -2049,6 +2075,13 @@ def make_move(
         "piece": piece,
         "player_id": player_id,
         "slipped": slipped,
+        "eligible_destinations": [
+            square_name(destination[0], destination[1])
+            for destination in eligible_destinations
+        ],
+        "excluded_destinations": excluded_destinations,
+        "slip_probability": probability,
+        "slip_explanation": slip_explanation,
         "captured": captured_piece != ".",
         "captured_piece": captured_piece,
         "promotion": (
