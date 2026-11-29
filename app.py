@@ -2140,7 +2140,10 @@ def new_room(
     black_id=None,
     tournament_id=None,
     tournament_match_id=None,
-    private=False
+    private=False,
+    starting_position=None,
+    starting_side="white",
+    starting_rights=None
 ):
     code = "".join(
         secrets.choice(string.ascii_uppercase + string.digits)
@@ -2162,15 +2165,20 @@ def new_room(
         "black": black,
         "white_id": white_id,
         "black_id": black_id,
-        "board": initial_board(),
-        "rights": {
+        "board": copy_board(starting_position) if starting_position is not None else initial_board(),
+        "rights": dict(starting_rights) if starting_rights is not None else ({
             "white_kingside": True,
             "white_queenside": True,
             "black_kingside": True,
             "black_queenside": True
-        },
+        } if starting_position is None else {
+            "white_kingside": False,
+            "white_queenside": False,
+            "black_kingside": False,
+            "black_queenside": False
+        }),
         "en_passant": None,
-        "turn": "white",
+        "turn": starting_side,
         "moves": [],
         "halfmove_clock": 0,
         "position_counts": {},
@@ -3070,6 +3078,31 @@ def create_private_lobby(data):
     data = data or {}
 
     rated = bool(data.get("rated", False))
+    starting_position = data.get("starting_position")
+    starting_side = str(data.get("side_to_move", "white"))
+    starting_rights = data.get("castling_rights")
+    if starting_side not in ("white", "black"):
+        emit("match_error", {"error": "Invalid side to move."})
+        return
+    if starting_position is not None:
+        allowed_pieces = {".", "p", "n", "b", "r", "q", "k", "P", "N", "B", "R", "Q", "K"}
+        if (
+            not isinstance(starting_position, list) or len(starting_position) != 8
+            or any(not isinstance(row, list) or len(row) != 8 for row in starting_position)
+            or any(piece not in allowed_pieces for row in starting_position for piece in row)
+            or sum(piece == "K" for row in starting_position for piece in row) != 1
+            or sum(piece == "k" for row in starting_position for piece in row) != 1
+        ):
+            emit("match_error", {"error": "Custom positions must be an 8 by 8 board with exactly one king of each colour."})
+            return
+        starting_rights = starting_rights if isinstance(starting_rights, dict) else {
+            "white_kingside": False, "white_queenside": False,
+            "black_kingside": False, "black_queenside": False
+        }
+        starting_rights = {
+            key: bool(starting_rights.get(key, False))
+            for key in ("white_kingside", "white_queenside", "black_kingside", "black_queenside")
+        }
 
     try:
         seconds = int(data.get("seconds", 300))
@@ -3092,7 +3125,10 @@ def create_private_lobby(data):
         rated,
         player["id"],
         None,
-        private=True
+        private=True,
+        starting_position=starting_position,
+        starting_side=starting_side,
+        starting_rights=starting_rights
     )
 
     join_room(room["code"])
