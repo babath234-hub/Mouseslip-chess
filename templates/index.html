@@ -650,6 +650,7 @@ header{padding:12px;justify-content:center}
         </select>
         <div id="openingLesson" class="match-card"></div>
         <button class="secondary" onclick="saveOpeningLessonProgress()">Save my progress</button>
+        <button class="primary" onclick="startOpeningPracticeGame()">Practise against the bot</button>
         <p id="openingLessonStatus"></p>
         <button class="secondary" onclick="showScreen('megaHubScreen')">Back</button>
     </div>
@@ -3025,6 +3026,12 @@ function renderOpeningLesson(){
     const key=document.getElementById("openingLibrary")?.value||"italian";
     const lesson=openingLessons[key];if(!lesson)return;
     document.getElementById("openingLesson").innerHTML="<strong>"+escapeHTML(lesson.name)+"</strong><p>"+lesson.moves.map(escapeHTML).join("<br>")+"</p><p>"+escapeHTML(lesson.idea)+"</p>";
+}
+function startOpeningPracticeGame(){
+    document.getElementById("trainingUseCustomPosition").checked=false;
+    document.getElementById("trainingDifficulty").value="2";
+    startTrainingGame();
+    document.getElementById("gameTitle").textContent="Opening Practice";
 }
 function saveOpeningLessonProgress(){
     const key=document.getElementById("openingLibrary")?.value||"italian";
