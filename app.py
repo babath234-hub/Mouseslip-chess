@@ -2209,8 +2209,38 @@ def finish_room(code, winner, reason):
 
         except Exception:
             app.logger.exception(
-                "Could not save completed match."
+                "Could not save completed match through finalize_match."
             )
+
+        # Private-lobby games must appear in the same history and featured-game
+        # lists as public games. Some database versions only create a history
+        # row for rated matches, so make sure every completed private game has
+        # a row without duplicating one already written by finalize_match.
+        if room.get("private"):
+            try:
+                existing_history = (
+                    supabase.table("match_history")
+                    .select("match_id")
+                    .eq("match_id", match_id)
+                    .limit(1)
+                    .execute()
+                )
+                if not existing_history.data:
+                    supabase.table("match_history").insert({
+                        "match_id": match_id,
+                        "white_player": room.get("white_id"),
+                        "black_player": room.get("black_id"),
+                        "winner_id": winner_id,
+                        "winner_side": {"white": "w", "black": "b"}.get(winner),
+                        "reason": reason,
+                        "rated": bool(room.get("rated")),
+                        "moves": room.get("moves", []),
+                        "created_at": utc_now()
+                    }).execute()
+            except Exception:
+                app.logger.exception(
+                    "Could not save private-lobby game to match history."
+                )
 
         # Only logged-in players have saved achievements and Killer Awards.
         record_killer_awards(room.get("moves", []))
