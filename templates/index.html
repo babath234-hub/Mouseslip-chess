@@ -2506,7 +2506,7 @@ async function analyseReplay(){
             };
             worker.postMessage("uci");
         });
-        const scores=[];
+        const scores=[],bestMoves=[];
         for(let ply=0;ply<replayStates.length;ply++){
             const position=replayStates[ply];
             const hasWhiteKing=position.some(row=>row.includes("K"));
@@ -2514,8 +2514,8 @@ async function analyseReplay(){
             if(!hasWhiteKing||!hasBlackKing){scores.push(null);continue;}
             status.textContent="Analysing position "+(ply+1)+" of "+replayStates.length+"...";
             const fen=replayBoardToAnalysisFen(position,ply);
-            const score=await new Promise((resolve,reject)=>{
-                let latest=null;
+            const engineResult=await new Promise((resolve,reject)=>{
+                let latest=null,bestMove=null;
                 const timer=setTimeout(()=>reject(new Error("Stockfish analysis timed out at position "+(ply+1)+".")),15000);
                 worker.onmessage=event=>{
                     const line=String(event.data||"").trim();
@@ -2524,14 +2524,16 @@ async function analyseReplay(){
                         if(match)latest=analysisScoreToNumber(match[1],match[2]);
                     }else if(line.startsWith("bestmove ")){
                         clearTimeout(timer);
-                        resolve(latest);
+                        bestMove=line.split(/\s+/)[1]||null;
+                        resolve({score:latest,bestMove});
                     }
                 };
                 worker.postMessage("position fen "+fen);
                 worker.postMessage("go depth 8");
             });
             const sideToMove=ply%2===0?"w":"b";
-            scores.push(score===null?null:score*(sideToMove==="w"?1:-1));
+            scores.push(engineResult.score===null?null:engineResult.score*(sideToMove==="w"?1:-1));
+            bestMoves.push(engineResult.bestMove);
         }
 
         // Evaluate the saved no-slip position for every slipped move.
@@ -2583,6 +2585,8 @@ async function analyseReplay(){
                 else label="Good move";
             }
             const evalText=after===null?"—":(after>0?"+":"")+after.toFixed(1);
+            const best=bestMoves[index]||"";
+            const bestText=best.length>=4?" · Stockfish best move: "+best.slice(0,2)+" → "+best.slice(2,4)+(best.length>4?"="+best[4].toUpperCase():""):"";
             const slipText=move.slipped?" · Mouseslip (intended "+(move.intended_to||"?")+")":"";
             let slipImpact=null,slipImpactText="";
             if(move.slipped&&intendedScores[index]!==undefined&&intendedScores[index]!==null&&after!==null){
@@ -2599,7 +2603,7 @@ async function analyseReplay(){
             const eligible=Array.isArray(move.eligible_destinations)?move.eligible_destinations:[];
             const odds=Number(move.slip_probability||0);
             const eligibleText=eligible.length?" Eligible alternatives: "+eligible.join(", ")+". Each: "+(odds*100).toFixed(1)+"%.":"";
-            rows.push("<div class=\"match-card\"><strong>Move "+(index+1)+" · "+mover+" "+piece+": "+escapeHTML(move.from||"?")+" → "+escapeHTML(move.to||"?")+"</strong><p>"+escapeHTML(label)+" · Evaluation: "+escapeHTML(evalText)+escapeHTML(slipText)+escapeHTML(slipImpactText)+escapeHTML(eligibleText)+"</p></div>");
+            rows.push("<div class=\"match-card\"><strong>Move "+(index+1)+" · "+mover+" "+piece+": "+escapeHTML(move.from||"?")+" → "+escapeHTML(move.to||"?")+"</strong><p>"+escapeHTML(label)+" · Evaluation: "+escapeHTML(evalText)+escapeHTML(bestText)+escapeHTML(slipText)+escapeHTML(slipImpactText)+escapeHTML(eligibleText)+"</p></div>");
         }
         results.innerHTML="<div class=\"stat-grid\">"+
             "<div class=\"stat-card\">Analysed<strong>"+analysed+"</strong></div>"+
@@ -2608,7 +2612,7 @@ async function analyseReplay(){
             "<div class=\"stat-card\">Blunders<strong>"+blunders+"</strong></div>"+
             "<div class=\"stat-card\">Brilliant ideas despite slips<strong>"+brilliantDespiteSlips+"</strong></div></div>"+
             "<p class=\"muted\">Brilliant-idea labels are heuristic comparisons of intended and actual positions, not formal variant-aware engine judgments.</p>"+rows.join("");
-        status.textContent="Analysis complete. Evaluated "+analysed+" moves, including no-slip comparisons where available.";
+        status.textContent="Analysis complete. Best moves are Stockfish standard-chess suggestions; slip comparisons are estimates, not a fully variant-aware engine.";
         if(currentUser&&replayMatchId){
             api("/api/mega/analysis/"+encodeURIComponent(replayMatchId),{
                 method:"POST",body:JSON.stringify({analysis:{
