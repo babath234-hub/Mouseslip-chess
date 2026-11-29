@@ -223,3 +223,6 @@ alter table public.player_profiles
     add column if not exists puzzle_current_streak integer not null default 0 check (puzzle_current_streak >= 0),
     add column if not exists puzzle_longest_streak integer not null default 0 check (puzzle_longest_streak >= 0),
     add column if not exists last_puzzle_date date;
+
+
+alter table public.mouseslip_bot_game_results add column if not exists king_captures integer not null default 0 check (king_captures >= 0);
