@@ -2005,11 +2005,15 @@ def make_move(
             and abs(destination[1] - intended_end[1]) <= 1
         ]
 
+    # The server, not the browser, chooses the random mouseslip destination.
+    # This prevents a player from choosing a favourable alternative manually.
+    # The chosen destination and seed are stored with the move for exact replay.
+    random_seed = secrets.randbits(63)
+    move_rng = random.Random(random_seed)
     if alternatives:
-        if end not in alternatives:
-            raise ValueError("Your move must mouseslip to an eligible nearby square.")
-    elif end != intended_end:
-        raise ValueError("There is no eligible mouseslip for that move.")
+        end = move_rng.choice(alternatives)
+    else:
+        end = intended_end
 
     # Save the position that would have resulted from the exact intended
     # destination. Analysis can compare this with the actual slipped position.
@@ -2018,11 +2022,6 @@ def make_move(
     )
 
     nr, nc = end
-
-    # Store the random seed with the move so the promotion decision can
-    # be reproduced exactly when analysing or replaying this game.
-    random_seed = secrets.randbits(63)
-    move_rng = random.Random(random_seed)
 
     # Promotion itself also mouseslips: selecting one piece results in
     # a randomly selected different promotion piece.
