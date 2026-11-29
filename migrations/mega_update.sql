@@ -216,3 +216,10 @@ alter table public.mouseslip_puzzles add column if not exists castling_rights js
 -- Upgrade the difficulty range safely if the bot-results table already existed.
 alter table public.mouseslip_bot_game_results drop constraint if exists mouseslip_bot_game_results_bot_difficulty_check;
 alter table public.mouseslip_bot_game_results add constraint mouseslip_bot_game_results_bot_difficulty_check check (bot_difficulty between 1 and 6);
+
+
+-- Track puzzle-specific daily completion streaks separately from game activity.
+alter table public.player_profiles
+    add column if not exists puzzle_current_streak integer not null default 0 check (puzzle_current_streak >= 0),
+    add column if not exists puzzle_longest_streak integer not null default 0 check (puzzle_longest_streak >= 0),
+    add column if not exists last_puzzle_date date;
