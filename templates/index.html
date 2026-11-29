@@ -745,7 +745,7 @@ let gameUnlimited=false,isTournamentGame=false;
 let localEnPassant=null;
 let localCastlingRights={whiteKing:true,whiteQueen:true,blackKing:true,blackQueen:true};
 let gameMoves=[],customBoardTheme="classic",customPieceTheme="classic",customBackgroundTheme="midnight",customBackgroundUrl="";
-let replayStates=[],replayMoves=[],replayIndex=0,replayMatchId=null;
+let replayStates=[],replayMoves=[],replayIndex=0,replayMatchId=null,replayStartingSide="white";
 let challengeEditorBoard=null,currentDailyChallenge=null;
 let gameStartTime=0,analysisArrows=[];
 let boardArrows=[],arrowStart=null,lastIntendedMove=null,lastGameResultText="";
@@ -2474,7 +2474,8 @@ async function viewReplay(matchId){
         document.getElementById("analysisPanel").classList.add("hidden");
         document.getElementById("analysisResults").innerHTML="";
         replayMoves=Array.isArray(game.moves)?game.moves:[];
-        replayStates=[initialBoard()];
+        replayStartingSide=game.starting_side==="black"?"black":"white";
+        replayStates=[Array.isArray(game.starting_position)?game.starting_position.map(row=>row.slice()):initialBoard()];
         for(const move of replayMoves){
             if(Array.isArray(move.fen_board)&&move.fen_board.length===8){
                 replayStates.push(move.fen_board.map(row=>row.slice()));
@@ -2511,8 +2512,8 @@ function replayBoardToAnalysisFen(position,ply){
         if(empty)result+=empty;
         return result;
     }).join("/");
-    const side=ply%2===0?"w":"b";
-    return placement+" "+side+" - - 0 "+(Math.floor(ply/2)+1);
+    const side=ply%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
+    return placement+" "+(side==="white"?"w":"b")+" - - 0 "+(Math.floor(ply/2)+1);
 }
 function analysisScoreToNumber(type,value){
     const number=Number(value);
@@ -2570,8 +2571,8 @@ async function analyseReplay(){
                 worker.postMessage("position fen "+fen);
                 worker.postMessage("go depth 8");
             });
-            const sideToMove=ply%2===0?"w":"b";
-            scores.push(engineResult.score===null?null:engineResult.score*(sideToMove==="w"?1:-1));
+            const sideToMove=ply%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
+            scores.push(engineResult.score===null?null:engineResult.score*(sideToMove==="white"?1:-1));
             bestMoves.push(engineResult.bestMove);
         }
 
@@ -2600,8 +2601,9 @@ async function analyseReplay(){
                 worker.postMessage("position fen "+fen);
                 worker.postMessage("go depth 8");
             });
-            const sideToMove=index%2===0?"b":"w";
-            intendedScores[index]=score===null?null:score*(sideToMove==="w"?1:-1);
+            const mover=index%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
+            const sideToMove=mover==="white"?"black":"white";
+            intendedScores[index]=score===null?null:score*(sideToMove==="white"?1:-1);
         }
 
         const pieceNames={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
