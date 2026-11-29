@@ -21,6 +21,9 @@ required = [
     "fen_board:copyBoard(board)",
     "bot_recent_games",
     "function mouseslipRankTitle(rating)",
+    "function mouseslipVariantEvaluation(position,sideToMove)",
+    "mouseslipVariantEvaluation(position,side)/100",
+    "Mouseslip one-ply estimate",
 ]
 missing = [item for item in required if item not in html]
 if missing:
