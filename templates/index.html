@@ -2480,7 +2480,7 @@ async function analyseReplay(){
 
         const pieceNames={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
         const rows=[];
-        let analysed=0,blunders=0,mistakes=0,inaccuracies=0;
+        let analysed=0,blunders=0,mistakes=0,inaccuracies=0,brilliantDespiteSlips=0;
         for(let index=0;index<replayMoves.length;index++){
             const move=replayMoves[index]||{};
             const before=scores[index],after=scores[index+1];
@@ -2506,6 +2506,10 @@ async function analyseReplay(){
                 if(slipImpact>=1.5){label+=" · Unlucky mouseslip";slipImpactText=" Slip cost: "+slipImpact.toFixed(1)+" pawns.";}
                 else if(slipImpact<=-1.5){label+=" · Fortunate mouseslip";slipImpactText=" Slip gained: "+Math.abs(slipImpact).toFixed(1)+" pawns.";}
                 else slipImpactText=" Slip impact: "+slipImpact.toFixed(1)+" pawns.";
+                if(intendedForMover>=3&&actualForMover>=1.5){
+                    label+=" · Brilliant idea despite mouseslip (heuristic)";
+                    brilliantDespiteSlips++;
+                }
             }
             const eligible=Array.isArray(move.eligible_destinations)?move.eligible_destinations:[];
             const odds=Number(move.slip_probability||0);
@@ -2516,7 +2520,9 @@ async function analyseReplay(){
             "<div class=\"stat-card\">Analysed<strong>"+analysed+"</strong></div>"+
             "<div class=\"stat-card\">Inaccuracies<strong>"+inaccuracies+"</strong></div>"+
             "<div class=\"stat-card\">Mistakes<strong>"+mistakes+"</strong></div>"+
-            "<div class=\"stat-card\">Blunders<strong>"+blunders+"</strong></div></div>"+rows.join("");
+            "<div class=\"stat-card\">Blunders<strong>"+blunders+"</strong></div>"+
+            "<div class=\"stat-card\">Brilliant ideas despite slips<strong>"+brilliantDespiteSlips+"</strong></div></div>"+
+            "<p class=\"muted\">Brilliant-idea labels are heuristic comparisons of intended and actual positions, not formal variant-aware engine judgments.</p>"+rows.join("");
         status.textContent="Analysis complete. Evaluated "+analysed+" moves, including no-slip comparisons where available.";
         if(currentUser&&replayMatchId){
             api("/api/mega/analysis/"+encodeURIComponent(replayMatchId),{
