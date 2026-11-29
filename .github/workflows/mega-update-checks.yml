@@ -1,0 +1,44 @@
+name: Mega Update Checks
+
+on:
+  push:
+    branches: [mega-update]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python modules
+        run: python -m py_compile app.py mega_features.py
+      - name: Check HTML structure and unique IDs
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Checker(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = set()
+                  self.duplicates = []
+
+              def handle_starttag(self, tag, attrs):
+                  values = dict(attrs)
+                  value = values.get("id")
+                  if value:
+                      if value in self.ids:
+                          self.duplicates.append(value)
+                      self.ids.add(value)
+
+          parser = Checker()
+          parser.feed(Path("templates/index.html").read_text(encoding="utf-8"))
+          if parser.duplicates:
+              raise SystemExit("Duplicate HTML IDs: " + ", ".join(parser.duplicates))
+          print(f"HTML parsed; checked {len(parser.ids)} unique IDs.")
+          PY
