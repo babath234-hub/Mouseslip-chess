@@ -16,6 +16,10 @@ jobs:
           python-version: "3.12"
       - name: Compile Python modules
         run: python -m py_compile app.py mega_features.py
+      - name: Verify normal-chess rules dependency
+        run: |
+          python -m pip install python-chess==1.999
+          python -c "import chess; print('python-chess', chess.__version__)"
       - name: Check HTML structure and unique IDs
         run: |
           python - <<'PY'
