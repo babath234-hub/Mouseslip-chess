@@ -565,7 +565,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <div id="lastGameResult" class="hidden" aria-live="polite"></div>
         <div id="gameStatus">Your turn</div>
         <div id="boardArea"><div id="board"></div><svg id="arrowLayer"></svg></div>
-        <div class="panel" id="moveListPanel"><h3>Move list</h3><div id="moveList" class="muted">Moves will appear here.</div></div>
+        <div class="panel" id="moveListPanel"><h3>Move list</h3><p id="liveSlipStats" class="muted">Mouseslips this game: 0</p><div id="moveList" class="muted">Moves will appear here.</div></div>
         <div class="row">
             <button class="secondary" id="restartGameButton" onclick="restartGame()">Restart</button>
             <button class="danger" id="resignGameButton" onclick="resignGame()">Resign</button>
@@ -1991,6 +1991,9 @@ function playMoveSounds(move){
 }
 function renderMoveList(){
     const target=document.getElementById("moveList");if(!target)return;
+    const slipCount=Array.isArray(gameMoves)?gameMoves.filter(move=>move&&move.slipped).length:0;
+    const slipStats=document.getElementById("liveSlipStats");
+    if(slipStats)slipStats.textContent="Mouseslips this game: "+slipCount;
     if(!Array.isArray(gameMoves)||!gameMoves.length){target.textContent="Moves will appear here.";return}
     const names={p:"Pawn",r:"Rook",n:"Knight",b:"Bishop",q:"Queen",k:"King"};
     target.innerHTML=gameMoves.map((move,index)=>{
