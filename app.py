@@ -306,12 +306,34 @@ def valid_username(username):
     )
 
 
+def get_player_profile_data(player_id):
+    result = (
+        supabase.table("player_profiles")
+        .select("avatar_type, avatar_value, current_daily_streak, longest_daily_streak, last_game_date")
+        .eq("player_id", str(player_id))
+        .limit(1)
+        .execute()
+    )
+    row = result.data[0] if result.data else {}
+    return {
+        "avatar": {
+            "type": row.get("avatar_type") or "preset",
+            "value": row.get("avatar_value") or "pawn"
+        },
+        "daily_streak": int(row.get("current_daily_streak", 0) or 0),
+        "longest_daily_streak": int(row.get("longest_daily_streak", 0) or 0),
+        "last_game_date": row.get("last_game_date")
+    }
+
+
 def account_response(player):
+    profile = get_player_profile_data(player["id"])
     return {
         "id": player["id"],
         "username": player["username"],
         "rating": player["rating"],
-        "is_admin": bool(player.get("is_admin", False))
+        "is_admin": bool(player.get("is_admin", False)),
+        **profile
     }
 
 
@@ -411,6 +433,41 @@ def get_combined_player_stats(player_id):
 
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def record_daily_game(player_id):
+    """Count at most one completed game per player per Saudi calendar day."""
+    if not player_id:
+        return
+    today = datetime.now(RIYADH).date()
+    table = supabase.table("player_profiles")
+    result = (
+        table.select("*")
+        .eq("player_id", str(player_id))
+        .limit(1)
+        .execute()
+    )
+    row = result.data[0] if result.data else {}
+    last_value = row.get("last_game_date")
+    last_day = date.fromisoformat(str(last_value)[:10]) if last_value else None
+    current = int(row.get("current_daily_streak", 0) or 0)
+    longest = int(row.get("longest_daily_streak", 0) or 0)
+
+    if last_day == today:
+        return
+    if last_day == today - timedelta(days=1):
+        current += 1
+    else:
+        current = 1
+    longest = max(longest, current)
+    values = {
+        "player_id": str(player_id),
+        "current_daily_streak": current,
+        "longest_daily_streak": longest,
+        "last_game_date": today.isoformat(),
+        "updated_at": utc_now()
+    }
+    table.upsert(values, on_conflict="player_id").execute()
 
 
 # ============================================================
@@ -699,7 +756,8 @@ def player_profile(username):
                 item["description"] = detail.get("description") or item.get("description") or ""
                 item["icon"] = detail.get("icon") or item.get("icon") or "🏅"
         achievement_rows.extend(get_unlocked_achievements(player["id"]))
-        history_result = (
+        viewer = current_player()
+        history_query = (
             supabase.table("match_history")
             .select("*")
             .or_(
@@ -708,15 +766,21 @@ def player_profile(username):
             )
             .order("created_at", desc=True)
             .limit(100)
-            .execute()
         )
+        # Players can review all their own games. Other visitors only see
+        # public games; private-lobby replays are never exposed by username search.
+        if not viewer or str(viewer["id"]) != str(player["id"]):
+            history_query = history_query.eq("is_private", False)
+        history_result = history_query.execute()
+        profile_data = get_player_profile_data(player["id"])
         profile = {
             "id": player["id"],
             "username": player["username"],
             "rating": player["rating"],
             "rank": rank,
             "created_at": player.get("created_at"),
-            "stats": stats
+            "stats": stats,
+            **profile_data
         }
         return jsonify({
             "profile": profile,
@@ -729,6 +793,90 @@ def player_profile(username):
 
     except Exception:
         return database_error("loading player profile")
+
+
+@app.route("/api/players/search")
+def search_players():
+    try:
+        query_text = str(request.args.get("q", "")).strip().lower()[:16]
+        if len(query_text) < 2:
+            return jsonify({"players": []})
+        result = (
+            supabase.table("players")
+            .select("id, username, rating")
+            .ilike("username", f"%{query_text}%")
+            .order("username")
+            .limit(20)
+            .execute()
+        )
+        players = result.data or []
+        ids = [str(item["id"]) for item in players]
+        profiles = {}
+        if ids:
+            profile_result = (
+                supabase.table("player_profiles")
+                .select("player_id, avatar_type, avatar_value, current_daily_streak")
+                .in_("player_id", ids)
+                .execute()
+            )
+            profiles = {str(row["player_id"]): row for row in (profile_result.data or [])}
+        for item in players:
+            profile = profiles.get(str(item["id"]), {})
+            item["avatar"] = {
+                "type": profile.get("avatar_type") or "preset",
+                "value": profile.get("avatar_value") or "pawn"
+            }
+            item["daily_streak"] = int(profile.get("current_daily_streak", 0) or 0)
+        return jsonify({"players": players})
+    except Exception:
+        return database_error("searching players")
+
+
+@app.route("/api/player/avatar", methods=["POST"])
+def update_player_avatar():
+    try:
+        player, error = require_player()
+        if error:
+            return error
+        data = request.get_json(silent=True) or {}
+        avatar_type = str(data.get("type", "preset"))
+        avatar_value = str(data.get("value", "pawn"))
+        presets = {"pawn", "knight", "bishop", "rook", "queen", "king", "crown", "star", "flame", "lightning"}
+        if avatar_type == "preset":
+            if avatar_value not in presets:
+                return jsonify({"error": "Choose an avatar from the platform collection."}), 400
+        elif avatar_type == "upload":
+            import base64
+            import binascii
+            match = re.fullmatch(r"data:(image/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)", avatar_value)
+            if not match:
+                return jsonify({"error": "Upload a PNG, JPG or WebP image."}), 400
+            try:
+                image_bytes = base64.b64decode(match.group(2), validate=True)
+            except (ValueError, binascii.Error):
+                return jsonify({"error": "That image could not be read."}), 400
+            if not image_bytes or len(image_bytes) > 2 * 1024 * 1024:
+                return jsonify({"error": "Images must be 2 MB or smaller."}), 400
+            mime = match.group(1)
+            valid_image = (
+                (mime == "image/png" and image_bytes.startswith(b"\x89PNG\r\n\x1a\n")) or
+                (mime == "image/jpeg" and image_bytes.startswith(b"\xff\xd8\xff")) or
+                (mime == "image/webp" and image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP")
+            )
+            if not valid_image:
+                return jsonify({"error": "The file contents do not match a supported image."}), 400
+        else:
+            return jsonify({"error": "Invalid avatar type."}), 400
+
+        supabase.table("player_profiles").upsert({
+            "player_id": str(player["id"]),
+            "avatar_type": avatar_type,
+            "avatar_value": avatar_value,
+            "updated_at": utc_now()
+        }, on_conflict="player_id").execute()
+        return jsonify({"success": True, "avatar": {"type": avatar_type, "value": avatar_value}})
+    except Exception:
+        return database_error("saving account avatar")
 
 
 @app.route("/api/player/stats")
@@ -2212,10 +2360,8 @@ def finish_room(code, winner, reason):
                 "Could not save completed match through finalize_match."
             )
 
-        # Private-lobby games must appear in the same history and featured-game
-        # lists as public games. Some database versions only create a history
-        # row for rated matches, so make sure every completed private game has
-        # a row without duplicating one already written by finalize_match.
+        # All private-lobby games are saved to featured-game/history data, but
+        # their replay visibility is restricted to the players themselves.
         if room.get("private"):
             try:
                 existing_history = (
@@ -2225,7 +2371,11 @@ def finish_room(code, winner, reason):
                     .limit(1)
                     .execute()
                 )
-                if not existing_history.data:
+                if existing_history.data:
+                    supabase.table("match_history").update({
+                        "is_private": True
+                    }).eq("match_id", match_id).execute()
+                else:
                     supabase.table("match_history").insert({
                         "match_id": match_id,
                         "white_player": room.get("white_id"),
@@ -2235,12 +2385,20 @@ def finish_room(code, winner, reason):
                         "reason": reason,
                         "rated": bool(room.get("rated")),
                         "moves": room.get("moves", []),
+                        "is_private": True,
                         "created_at": utc_now()
                     }).execute()
             except Exception:
                 app.logger.exception(
                     "Could not save private-lobby game to match history."
                 )
+
+        for player_id in (room.get("white_id"), room.get("black_id")):
+            if player_id:
+                try:
+                    record_daily_game(player_id)
+                except Exception:
+                    app.logger.exception("Could not update daily streak for player %s.", player_id)
 
         # Only logged-in players have saved achievements and Killer Awards.
         record_killer_awards(room.get("moves", []))
