@@ -340,7 +340,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
     <div class="panel">
         <h2>Play Against Bot</h2>
         <label>Bot difficulty: <strong id="botDifficultyLabel">2 — Normal</strong></label>
-        <input id="botDifficulty" type="range" min="1" max="4" step="1" value="2" oninput="document.getElementById('botDifficultyLabel').textContent=this.value+' — '+(['','Easy','Normal','Hard','Expert'][Number(this.value)])">
+        <input id="botDifficulty" type="range" min="1" max="6" step="1" value="2" oninput="document.getElementById('botDifficultyLabel').textContent=this.value+' — '+(['','Easy','Normal','Hard','Expert','Master','Grandmaster'][Number(this.value)])">
         <label>Your colour</label>
         <select id="botColor"><option value="white">White</option><option value="black">Black</option><option value="random">Random</option></select>
         <label>Time control</label>
@@ -538,7 +538,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <label>Result the player must achieve</label>
         <select id="challengeGoal"><option value="Win">Win</option><option value="Lose">Lose</option></select>
         <label>Bot difficulty</label>
-        <select id="challengeDifficulty"><option value="1">Easy</option><option value="2" selected>Normal</option><option value="3">Hard</option><option value="4">Expert</option></select>
+        <select id="challengeDifficulty"><option value="1">Easy</option><option value="2" selected>Normal</option><option value="3">Hard</option><option value="4">Expert</option><option value="5">Master</option><option value="6">Grandmaster</option></select>
         <label>Challenge title (optional)</label>
         <input id="challengeTitle" maxlength="80" placeholder="e.g. Win against the Expert bot">
         <button class="primary" onclick="submitDailyChallenge()">Submit Challenge to Queue</button>
@@ -1654,7 +1654,9 @@ async function requestStockfishMove(){
         1:{skill:0,depth:4},
         2:{skill:5,depth:8},
         3:{skill:12,depth:13},
-        4:{skill:20,depth:20}
+        4:{skill:20,depth:20},
+        5:{skill:20,depth:22},
+        6:{skill:20,depth:24}
     }[Number(botDifficulty)]||{skill:5,depth:8};
     worker.postMessage("setoption name Skill Level value "+settings.skill);
     worker.postMessage("position fen "+boardToStockfishFEN());
@@ -1723,7 +1725,7 @@ async function botMove(){
             return;
         }
         const destinations=getLegalMoves(move.from[0],move.from[1]);
-        const botSlipChance=Number(botDifficulty)===3?0.60:Number(botDifficulty)===4?0.50:1;
+        const botSlipChance=Number(botDifficulty)===3?0.60:Number(botDifficulty)===4?0.50:Number(botDifficulty)===5?0.40:Number(botDifficulty)>=6?0.30:1;
         const isKingCapture=board[move.to[0]][move.to[1]].toLowerCase()==="k";
         // Never let a Mouseslip turn an immediate winning king capture into a different move.
         const destination=isKingCapture?move.to:chooseSlip(move.from,move.to,destinations,botSlipChance);
@@ -2741,7 +2743,7 @@ function startDailyChallengeGame(){
     };
     botTime=0;botIncrement=0;whiteTime=0;blackTime=0;gameStartTime=Date.now();
     document.getElementById("gameTitle").textContent="Daily Challenge";
-    document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert"][botDifficulty]||"Normal");
+    document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert","Master","Grandmaster"][botDifficulty]||"Normal");
     document.getElementById("gameChatPanel").classList.add("hidden");
     document.getElementById("restartGameButton").classList.add("hidden");
     document.getElementById("resignGameButton").classList.add("hidden");
@@ -3003,13 +3005,13 @@ function startSurvivalGame(){
 function continueSurvivalRound(){
     if(!survivalActive)return;
     survivalRound++;
-    const difficulty=Math.min(4,Math.ceil(survivalRound/2));
+    const difficulty=Math.min(6,Math.ceil(survivalRound/2));
     document.getElementById("botDifficulty").value=String(difficulty);
-    document.getElementById("survivalStatus").textContent="Round "+survivalRound+" — "+(["","Easy","Normal","Hard","Expert"][difficulty])+" bot.";
+    document.getElementById("survivalStatus").textContent="Round "+survivalRound+" — "+(["","Easy","Normal","Hard","Expert","Master","Grandmaster"][difficulty])+" bot.";
     startBotGame(true);
     gameMode="survival";
     document.getElementById("gameTitle").textContent="Survival Mode — Round "+survivalRound;
-    document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert"][difficulty]);
+    document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert","Master","Grandmaster"][difficulty]);
 }
 
 // MEGA UPDATE HUB
@@ -3098,7 +3100,7 @@ async function playMegaCustomGame(id){
     }
     customStartingPosition=position||null;
     customStartingSide=settings.side_to_move==="black"?"black":"white";
-    document.getElementById("botDifficulty").value=String(Math.max(1,Math.min(4,Number(settings.difficulty)||2)));
+    document.getElementById("botDifficulty").value=String(Math.max(1,Math.min(6,Number(settings.difficulty)||2)));
     document.getElementById("botSeconds").value=String(Math.max(0,Number(settings.seconds)||0));
     document.getElementById("botIncrement").value=String(Math.max(0,Number(settings.increment)||0));
     document.getElementById("botColor").value=settings.player_color==="black"?"black":"white";
