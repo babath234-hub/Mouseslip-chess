@@ -210,25 +210,6 @@ def create_mega_blueprint(supabase, require_player, current_player):
         except Exception:
             return db_error("creating custom game")
 
-    @bp.post("/api/mega/survival")
-    def save_survival_record():
-        try:
-            player, error = player_or_error()
-            if error:
-                return error
-            data = request.get_json(silent=True) or {}
-            rounds = data.get("rounds_survived")
-            difficulty = data.get("highest_difficulty", 1)
-            if not isinstance(rounds, int) or rounds < 0 or rounds > 10000 or not isinstance(difficulty, int) or not 1 <= difficulty <= 5:
-                return jsonify({"error": "Survival result is invalid."}), 400
-            result = supabase.table("mouseslip_survival_records").insert({
-                "player_id": str(player["id"]), "rounds_survived": rounds,
-                "highest_difficulty": difficulty, "run_data": data.get("run_data") or {}
-            }).execute()
-            return jsonify({"success": True, "record": result.data[0] if result.data else None})
-        except Exception:
-            return db_error("saving survival result")
-
     @bp.get("/api/mega/survival/leaderboard")
     def survival_leaderboard():
         try:
