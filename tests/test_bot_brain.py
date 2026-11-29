@@ -4,7 +4,7 @@ from pathlib import Path
 html = Path("templates/index.html").read_text(encoding="utf-8")
 
 required = [
-    "async function requestStockfishEvaluation(fen,depth)",
+    "async function requestStockfishEvaluation(fen,depth,elo=null)",
     "function simulateSlipPosition(move,destination)",
     "async function chooseBotSlipDestination(move,alternatives)",
     "lowerValueAttackers",
