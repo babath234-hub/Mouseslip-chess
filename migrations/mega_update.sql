@@ -337,3 +337,95 @@ where not exists (
 alter table public.match_history
     add column if not exists starting_position jsonb,
     add column if not exists starting_side text not null default 'white';
+
+
+-- Additional verified normal-chess Mouseslip puzzles with different defenders and board orientation.
+insert into public.mouseslip_puzzles (
+    puzzle_type, title, description, starting_position, side_to_move,
+    castling_rights, solution, solution_plies, difficulty, published_date, is_active
+)
+select
+    'normal_chess',
+    'Win the Queen — Knight Guard',
+    'The knight protects the queen. Find the rook route that forces the king away, then capture the queen with the rook.',
+    '[
+      [".",".",".",".",".","N",".","k"],
+      [".",".",".",".",".",".",".","q"],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      ["R",".",".",".","K",".",".","."]
+    ]'::jsonb,
+    'white',
+    '{}'::jsonb,
+    '[
+      {"intended":{"from":"a1","to":"a8"},"actual":{"from":"a1","to":"a7"},"opponent_reply":{"from":"h8","to":"g8"}},
+      {"intended":{"from":"a7","to":"g7"},"actual":{"from":"a7","to":"h7"}}
+    ]'::jsonb,
+    3, 2, null, true
+where not exists (
+    select 1 from public.mouseslip_puzzles
+    where puzzle_type='normal_chess' and title='Win the Queen — Knight Guard'
+);
+
+insert into public.mouseslip_puzzles (
+    puzzle_type, title, description, starting_position, side_to_move,
+    castling_rights, solution, solution_plies, difficulty, published_date, is_active
+)
+select
+    'normal_chess',
+    'Win the Queen — Bishop Guard',
+    'The bishop protects the queen. Use a rook mouseslip to reach the queen after the king steps away.',
+    '[
+      [".",".",".",".",".",".",".","k"],
+      [".",".",".",".",".",".",".","q"],
+      [".",".",".",".",".",".","B","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      ["R",".",".",".","K",".",".","."]
+    ]'::jsonb,
+    'white',
+    '{}'::jsonb,
+    '[
+      {"intended":{"from":"a1","to":"a8"},"actual":{"from":"a1","to":"a7"},"opponent_reply":{"from":"h8","to":"g8"}},
+      {"intended":{"from":"a7","to":"g7"},"actual":{"from":"a7","to":"h7"}}
+    ]'::jsonb,
+    3, 2, null, true
+where not exists (
+    select 1 from public.mouseslip_puzzles
+    where puzzle_type='normal_chess' and title='Win the Queen — Bishop Guard'
+);
+
+insert into public.mouseslip_puzzles (
+    puzzle_type, title, description, starting_position, side_to_move,
+    castling_rights, solution, solution_plies, difficulty, published_date, is_active
+)
+select
+    'normal_chess',
+    'Win the Queen — Mirrored Position',
+    'The same tactical idea appears on the other side of the board. Use the rook to capture the queen after the king moves.',
+    '[
+      ["k",".",".",".",".",".",".","."],
+      ["q",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".","B",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".",".",".",".",".","."],
+      [".",".",".","K",".",".",".","R"]
+    ]'::jsonb,
+    'white',
+    '{}'::jsonb,
+    '[
+      {"intended":{"from":"h1","to":"h8"},"actual":{"from":"h1","to":"h7"},"opponent_reply":{"from":"a8","to":"b8"}},
+      {"intended":{"from":"h7","to":"b7"},"actual":{"from":"h7","to":"a7"}}
+    ]'::jsonb,
+    3, 2, null, true
+where not exists (
+    select 1 from public.mouseslip_puzzles
+    where puzzle_type='normal_chess' and title='Win the Queen — Mirrored Position'
+);
