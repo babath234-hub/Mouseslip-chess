@@ -428,7 +428,7 @@ header{padding:12px;justify-content:center}
             <h3>Game Analysis</h3>
             <p id="analysisStatus">Stockfish analysis has not started.</p>
             <div id="analysisResults"></div>
-            <p class="muted">Analysis is an estimate: Stockfish uses standard chess rules, while Mouseslip Chess has different move and king-capture rules. Castling and en-passant rights are simplified in the analysis positions.</p>
+            <p class="muted">Analysis combines a Stockfish standard-chess baseline with a separate one-ply Mouseslip-rule estimate. The variant estimate is heuristic, not a full search over random slip outcomes; castling and en-passant rights are simplified.</p>
         </div>
     </div>
 </section>
@@ -748,7 +748,7 @@ let replayStates=[],replayMoves=[],replayIndex=0,replayMatchId=null,replayStarti
 let challengeEditorBoard=null,currentDailyChallenge=null;
 let gameStartTime=0,analysisArrows=[];
 let boardArrows=[],arrowStart=null,lastIntendedMove=null,lastGameResultText="";
-let currentGameStartingPosition=null,currentGameStartingSide="white";
+let currentGameStartingPosition=null,currentGameStartingSide="white",suppressMoveListRender=false;
 let gameSoundsEnabled=false,audioContext=null;
 let hallSongMuted=false;
 
@@ -1266,7 +1266,7 @@ function applyLocalMove(start,end,promotion="q"){
         slip_explanation:eligibleNames.length?eligibleNames.length+" eligible alternative destination(s).":"No eligible alternative existed; the intended square was used."
     });
     window.lastIntendedSquare=null;window.lastSlipDetails=null;
-    renderMoveList();
+    if(!suppressMoveListRender)renderMoveList();
     return captured;
 }
 function squareName(r,c){return FILES[c]+(8-r)}
@@ -2677,6 +2677,29 @@ function analysisScoreToNumber(type,value){
     if(!Number.isFinite(number))return null;
     return type==="mate"?(number>0?1000:-1000):number/100;
 }
+function mouseslipVariantEvaluation(position,sideToMove){
+    const saved={
+        board:board,turn:currentTurn,ep:localEnPassant,rights:localCastlingRights,
+        lastMove:lastMove,moves:gameMoves,intended:window.lastIntendedSquare,
+        slip:window.lastSlipDetails,suppress:suppressMoveListRender
+    };
+    try{
+        board=copyBoard(position);
+        currentTurn=sideToMove;
+        localEnPassant=null;
+        localCastlingRights={whiteKing:false,whiteQueen:false,blackKing:false,blackQueen:false};
+        lastMove=null;gameMoves=[];
+        window.lastIntendedSquare=null;window.lastSlipDetails=null;
+        suppressMoveListRender=true;
+        // One-ply search uses Mouseslip's own move generator and king-capture evaluation.
+        return searchBotPosition(1,-Infinity,Infinity);
+    }finally{
+        board=saved.board;currentTurn=saved.turn;localEnPassant=saved.ep;
+        localCastlingRights=saved.rights;lastMove=saved.lastMove;gameMoves=saved.moves;
+        window.lastIntendedSquare=saved.intended;window.lastSlipDetails=saved.slip;
+        suppressMoveListRender=saved.suppress;
+    }
+}
 async function analyseReplay(){
     const panel=document.getElementById("analysisPanel");
     const status=document.getElementById("analysisStatus");
@@ -2731,6 +2754,18 @@ async function analyseReplay(){
             const sideToMove=ply%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
             scores.push(engineResult.score===null?null:engineResult.score*(sideToMove==="white"?1:-1));
             bestMoves.push(engineResult.bestMove);
+        }
+
+        // Supplement Stockfish's standard-chess baseline with a one-ply search
+        // using Mouseslip's own legal-move generator and king-capture scoring.
+        const variantScores=[];
+        for(let ply=0;ply<replayStates.length;ply++){
+            const position=replayStates[ply];
+            const hasWhiteKing=position.some(row=>row.includes("K"));
+            const hasBlackKing=position.some(row=>row.includes("k"));
+            if(!hasWhiteKing||!hasBlackKing){variantScores.push(null);continue;}
+            const side=ply%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
+            variantScores.push(mouseslipVariantEvaluation(position,side)/100);
         }
 
         // Evaluate the saved no-slip position for every slipped move.
@@ -2798,10 +2833,16 @@ async function analyseReplay(){
                     brilliantDespiteSlips++;
                 }
             }
+            const variantBefore=variantScores[index],variantAfter=variantScores[index+1];
+            let variantText="";
+            if(variantBefore!==null&&variantBefore!==undefined&&variantAfter!==null&&variantAfter!==undefined){
+                const change=mover==="White"?variantAfter-variantBefore:variantBefore-variantAfter;
+                variantText=" Mouseslip one-ply estimate: "+(change>0?"+":"")+change.toFixed(1)+" pawns for the mover.";
+            }
             const eligible=Array.isArray(move.eligible_destinations)?move.eligible_destinations:[];
             const odds=Number(move.slip_probability||0);
             const eligibleText=eligible.length?" Eligible alternatives: "+eligible.join(", ")+". Each: "+(odds*100).toFixed(1)+"%.":"";
-            rows.push("<div class=\"match-card\"><strong>Move "+(index+1)+" · "+mover+" "+piece+": "+escapeHTML(move.from||"?")+" → "+escapeHTML(move.to||"?")+"</strong><p>"+escapeHTML(label)+" · Evaluation: "+escapeHTML(evalText)+escapeHTML(bestText)+escapeHTML(slipText)+escapeHTML(slipImpactText)+escapeHTML(eligibleText)+"</p></div>");
+            rows.push("<div class=\"match-card\"><strong>Move "+(index+1)+" · "+mover+" "+piece+": "+escapeHTML(move.from||"?")+" → "+escapeHTML(move.to||"?")+"</strong><p>"+escapeHTML(label)+" · Stockfish: "+escapeHTML(evalText)+escapeHTML(variantText)+escapeHTML(bestText)+escapeHTML(slipText)+escapeHTML(slipImpactText)+escapeHTML(eligibleText)+"</p></div>");
         }
         results.innerHTML="<div class=\"stat-grid\">"+
             "<div class=\"stat-card\">Analysed<strong>"+analysed+"</strong></div>"+
