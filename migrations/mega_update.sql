@@ -186,7 +186,7 @@ create table if not exists public.mouseslip_bot_game_results (
     id uuid primary key default gen_random_uuid(),
     player_id uuid not null references public.players(id) on delete cascade,
     game_mode text not null check (game_mode in ('bot','training','survival','dailyChallenge')),
-    bot_difficulty integer not null default 1 check (bot_difficulty between 1 and 4),
+    bot_difficulty integer not null default 1 check (bot_difficulty between 1 and 6),
     player_color text not null check (player_color in ('white','black')),
     won boolean not null default false,
     move_count integer not null default 0 check (move_count >= 0),
