@@ -469,19 +469,33 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 stats = supabase.table("player_stats").select(
                     "player_id,wins,games_played,longest_win_streak"
                 ).order("wins", desc=True).limit(100).execute().data or []
-                ids = [str(row["player_id"]) for row in stats]
+                all_bot_results = supabase.table("mouseslip_bot_game_results").select(
+                    "player_id,won"
+                ).limit(10000).execute().data or []
+                bot_totals = {}
+                for item in all_bot_results:
+                    key = str(item["player_id"])
+                    value = bot_totals.setdefault(key, {"games": 0, "wins": 0})
+                    value["games"] += 1
+                    value["wins"] += 1 if item.get("won") else 0
+                ids = list({str(row["player_id"]) for row in stats} | set(bot_totals))
                 players = supabase.table("players").select("id,username,rating").in_(
                     "id", ids
                 ).execute().data if ids else []
                 names = {str(row["id"]): row for row in (players or [])}
-                rows = [{
-                    "player_id": str(row["player_id"]),
-                    "username": names.get(str(row["player_id"]), {}).get("username", "Player"),
-                    "rating": names.get(str(row["player_id"]), {}).get("rating", 0),
-                    "wins": int(row.get("wins", 0) or 0),
-                    "games": int(row.get("games_played", 0) or 0),
-                    "streak": int(row.get("longest_win_streak", 0) or 0)
-                } for row in stats]
+                stat_by_id = {str(row["player_id"]): row for row in stats}
+                rows = []
+                for player_id in ids:
+                    stat = stat_by_id.get(player_id, {})
+                    bot = bot_totals.get(player_id, {"games": 0, "wins": 0})
+                    rows.append({
+                        "player_id": player_id,
+                        "username": names.get(player_id, {}).get("username", "Player"),
+                        "rating": names.get(player_id, {}).get("rating", 0),
+                        "wins": int(stat.get("wins", 0) or 0) + bot["wins"],
+                        "games": int(stat.get("games_played", 0) or 0) + bot["games"],
+                        "streak": int(stat.get("longest_win_streak", 0) or 0)
+                    })
             else:
                 now = datetime.now(riyadh)
                 start = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -492,6 +506,9 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 ).gte("created_at", start.isoformat()).order(
                     "created_at", desc=True
                 ).limit(2000).execute().data or []
+                bot_results = supabase.table("mouseslip_bot_game_results").select(
+                    "player_id,won,created_at"
+                ).gte("created_at", start.isoformat()).limit(2000).execute().data or []
                 tally = {}
                 for game in games:
                     winner = str(game.get("winner_id") or "")
@@ -504,6 +521,12 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                         player_id = str(game.get(key) or "")
                         if player_id:
                             tally.setdefault(player_id, {"wins": 0, "games": 0})["games"] += 1
+                for game in bot_results:
+                    player_id = str(game.get("player_id") or "")
+                    if player_id:
+                        item = tally.setdefault(player_id, {"wins": 0, "games": 0})
+                        item["games"] += 1
+                        item["wins"] += 1 if game.get("won") else 0
                 ids = list(tally)
                 players = supabase.table("players").select("id,username,rating").in_(
                     "id", ids
