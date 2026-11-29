@@ -3371,7 +3371,13 @@ def online_move(data):
                     "to": move["to"],
                     "piece": move["piece"],
                     "captured": move["captured_piece"],
-                    "promotion": move["promotion"]
+                    "promotion": move["promotion"],
+                    "intended_to": move.get("intended_to"),
+                    "slipped": move.get("slipped", False),
+                    "is_castle": (
+                        str(move.get("piece", "")).lower() == "k"
+                        and abs(parse_square(move["to"])[1] - parse_square(move["from"])[1]) == 2
+                    )
                 },
                 "turn": room["turn"],
                 "white_time": room["white_time"],
