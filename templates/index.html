@@ -2317,6 +2317,36 @@ async function analyseReplay(){
             const sideToMove=ply%2===0?"w":"b";
             scores.push(score===null?null:score*(sideToMove==="w"?1:-1));
         }
+
+        // Evaluate the saved no-slip position for every slipped move.
+        // Both values are standard-chess estimates; the variant caveat remains visible.
+        const intendedScores={};
+        for(let index=0;index<replayMoves.length;index++){
+            const move=replayMoves[index]||{};
+            const position=move.intended_fen_board;
+            if(!move.slipped||!Array.isArray(position)||position.length!==8)continue;
+            if(!position.some(row=>row.includes("K"))||!position.some(row=>row.includes("k")))continue;
+            status.textContent="Comparing slipped and intended positions...";
+            const fen=replayBoardToAnalysisFen(position,index+1);
+            const score=await new Promise((resolve,reject)=>{
+                let latest=null;
+                const timer=setTimeout(()=>reject(new Error("No-slip comparison timed out.")),15000);
+                worker.onmessage=event=>{
+                    const line=String(event.data||"").trim();
+                    if(line.startsWith("info ")&&line.includes(" score ")){
+                        const match=line.match(/ score (cp|mate) (-?\d+)/);
+                        if(match)latest=analysisScoreToNumber(match[1],match[2]);
+                    }else if(line.startsWith("bestmove ")){
+                        clearTimeout(timer);resolve(latest);
+                    }
+                };
+                worker.postMessage("position fen "+fen);
+                worker.postMessage("go depth 8");
+            });
+            const sideToMove=index%2===0?"b":"w";
+            intendedScores[index]=score===null?null:score*(sideToMove==="w"?1:-1);
+        }
+
         const pieceNames={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
         const rows=[];
         let analysed=0,blunders=0,mistakes=0,inaccuracies=0;
@@ -2338,14 +2368,33 @@ async function analyseReplay(){
             }
             const evalText=after===null?"—":(after>0?"+":"")+after.toFixed(1);
             const slipText=move.slipped?" · Mouseslip (intended "+(move.intended_to||"?")+")":"";
-            rows.push("<div class=\"match-card\"><strong>Move "+(index+1)+" · "+mover+" "+piece+": "+escapeHTML(move.from||"?")+" → "+escapeHTML(move.to||"?")+"</strong><p>"+escapeHTML(label)+" · Evaluation: "+escapeHTML(evalText)+escapeHTML(slipText)+"</p></div>");
+            let slipImpact=null,slipImpactText="";
+            if(move.slipped&&intendedScores[index]!==undefined&&intendedScores[index]!==null&&after!==null){
+                const actualForMover=-after,intendedForMover=-intendedScores[index];
+                slipImpact=intendedForMover-actualForMover;
+                if(slipImpact>=1.5){label+=" · Unlucky mouseslip";slipImpactText=" Slip cost: "+slipImpact.toFixed(1)+" pawns.";}
+                else if(slipImpact<=-1.5){label+=" · Fortunate mouseslip";slipImpactText=" Slip gained: "+Math.abs(slipImpact).toFixed(1)+" pawns.";}
+                else slipImpactText=" Slip impact: "+slipImpact.toFixed(1)+" pawns.";
+            }
+            const eligible=Array.isArray(move.eligible_destinations)?move.eligible_destinations:[];
+            const odds=Number(move.slip_probability||0);
+            const eligibleText=eligible.length?" Eligible alternatives: "+eligible.join(", ")+". Each: "+(odds*100).toFixed(1)+"%.":"";
+            rows.push("<div class=\"match-card\"><strong>Move "+(index+1)+" · "+mover+" "+piece+": "+escapeHTML(move.from||"?")+" → "+escapeHTML(move.to||"?")+"</strong><p>"+escapeHTML(label)+" · Evaluation: "+escapeHTML(evalText)+escapeHTML(slipText)+escapeHTML(slipImpactText)+escapeHTML(eligibleText)+"</p></div>");
         }
         results.innerHTML="<div class=\"stat-grid\">"+
             "<div class=\"stat-card\">Analysed<strong>"+analysed+"</strong></div>"+
             "<div class=\"stat-card\">Inaccuracies<strong>"+inaccuracies+"</strong></div>"+
             "<div class=\"stat-card\">Mistakes<strong>"+mistakes+"</strong></div>"+
             "<div class=\"stat-card\">Blunders<strong>"+blunders+"</strong></div></div>"+rows.join("");
-        status.textContent="Analysis complete. Evaluated "+analysed+" moves.";
+        status.textContent="Analysis complete. Evaluated "+analysed+" moves, including no-slip comparisons where available.";
+        if(currentUser&&replayMatchId){
+            api("/api/mega/analysis/"+encodeURIComponent(replayMatchId),{
+                method:"POST",body:JSON.stringify({analysis:{
+                    analysed_moves:analysed,inaccuracies,mistakes,blunders,
+                    slip_comparisons:Object.entries(intendedScores).map(([index,score])=>({move_index:Number(index)+1,intended_score:score}))
+                }})
+            }).catch(()=>{});
+        }
     }catch(error){
         status.textContent="Analysis could not be completed: "+error.message;
     }finally{
