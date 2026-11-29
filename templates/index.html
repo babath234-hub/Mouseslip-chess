@@ -170,6 +170,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <button class="menu-button" onclick="showScreen('dailyScreen');loadDailyChallenge()">Daily Challenge<span>See today's challenge</span></button>
             <button class="menu-button" onclick="showScreen('rulesScreen')">How to Play<span>Learn the rules</span></button>
             <button class="menu-button" onclick="showScreen('academyScreen')">Mouseslip Academy<span>Lessons, strategy and examples</span></button>
+            <button class="menu-button" onclick="showScreen('megaHubScreen');loadMegaHub()">Mega Update Hub<span>Puzzles, custom presets, opening practice and collections</span></button>
         </div>
     </div>
     <div class="panel">
@@ -183,6 +184,60 @@ header{padding:12px}.container{width:96%;margin:14px auto}
     <div class="panel">
         <h2>Fewest Mouseslips</h2>
         <div id="fewestMouseslips"><p>Loading featured game...</p></div>
+    </div>
+</section>
+
+<section id="megaHubScreen" class="screen">
+    <div class="panel">
+        <h2>Mouseslip Chess — Mega Update Hub</h2>
+        <p>Explore the new training, puzzle, custom-game and collection tools. Puzzle content appears here when it has been published.</p>
+        <div class="stat-grid">
+            <div class="stat-card">Puzzle lives<strong id="megaPuzzleLives">10</strong></div>
+            <div class="stat-card">Puzzles completed<strong id="megaPuzzleCompleted">0</strong></div>
+            <div class="stat-card">Available puzzles<strong id="megaPuzzleCount">0</strong></div>
+        </div>
+        <div id="megaPuzzleStatus" class="message">Loading puzzle hub...</div>
+        <h3>Daily Mouseslip Puzzles</h3>
+        <div id="megaDailyPuzzles"><p>No daily puzzles have been published yet.</p></div>
+        <h3>Normal Chess Puzzles</h3>
+        <p>These use normal chess positions, but your intended move must still survive the Mouseslip.</p>
+        <div id="megaNormalPuzzles"><p>No normal chess puzzles have been published yet.</p></div>
+    </div>
+    <div class="panel">
+        <h2>Custom Game Presets</h2>
+        <p>Save your own Mouseslip game settings for quick reuse.</p>
+        <label>Preset name</label><input id="megaCustomTitle" maxlength="80" placeholder="My custom rules">
+        <label>Visibility</label><select id="megaCustomVisibility"><option value="private">Private</option><option value="friends">Friends</option><option value="public">Public</option></select>
+        <label>Settings (JSON)</label><textarea id="megaCustomSettings" rows="4">{ "mouseslip": true, "king_capture": true }</textarea>
+        <button class="primary" onclick="saveMegaCustomGame()">Save preset</button>
+        <div id="megaCustomMessage"></div>
+        <div id="megaCustomGames"><p>Your saved presets will appear here.</p></div>
+    </div>
+    <div class="panel">
+        <h2>Opening Practice Progress</h2>
+        <p>Track your progress as you practise openings. This records your own practice attempts.</p>
+        <label>Opening name</label><input id="megaOpeningKey" maxlength="100" placeholder="Italian Game">
+        <label>Position / move number</label><input id="megaOpeningIndex" type="number" min="0" max="100" value="1">
+        <label><input id="megaOpeningSuccess" type="checkbox" style="width:auto;margin-right:8px">I completed this practice step successfully</label>
+        <button class="secondary" onclick="saveMegaOpeningProgress()">Save practice progress</button>
+        <div id="megaOpeningMessage"></div>
+    </div>
+    <div class="panel">
+        <h2>Game Collections</h2>
+        <p>Create collections of games you want to keep together, such as your best wins or most interesting Mouseslips.</p>
+        <label>Collection name</label><input id="megaCollectionTitle" maxlength="80" placeholder="My best games">
+        <label>Description</label><input id="megaCollectionDescription" maxlength="500" placeholder="Games I want to remember">
+        <button class="primary" onclick="createMegaCollection()">Create collection</button>
+        <div id="megaCollectionMessage"></div>
+        <div id="megaCollections"><p>Your collections will appear here.</p></div>
+        <label>Add a completed game by its replay ID</label><input id="megaCollectionMatchId" placeholder="Replay ID">
+        <label>Collection ID</label><input id="megaCollectionId" placeholder="Collection ID">
+        <button class="secondary" onclick="addMegaCollectionGame()">Add game to collection</button>
+    </div>
+    <div class="panel">
+        <h2>Survival Mode Records</h2>
+        <p>Survival mode is part of the full mega-update. The records table will appear once completed runs are being recorded by verified games.</p>
+        <div id="megaSurvivalLeaderboard"><p>Loading records...</p></div>
     </div>
 </section>
 
@@ -2555,6 +2610,102 @@ async function replyFeedback(feedbackId){
         showMessage("adminFeedback","Reply sent.");
         loadAdminFeedback();
     }catch(error){alert(error.message)}
+}
+
+// MEGA UPDATE HUB
+async function loadMegaHub(){
+    if(!requireLogin())return;
+    try{
+        const data=await api("/api/mega/puzzles");
+        const run=data.run||{};
+        document.getElementById("megaPuzzleLives").textContent=run.lives_remaining??10;
+        document.getElementById("megaPuzzleCompleted").textContent=run.puzzles_completed??0;
+        const daily=(data.puzzles||[]).filter(p=>p.puzzle_type==="daily_mouseslip");
+        const normal=data.normal_puzzles||[];
+        document.getElementById("megaPuzzleCount").textContent=daily.length+normal.length;
+        document.getElementById("megaPuzzleStatus").textContent=run.status==="out_of_lives"
+            ?"You have used all 10 lives for today's run. The run's next-step rule has not been set yet."
+            :"Your puzzle run is ready. Lives carry over from one solved puzzle to the next.";
+        document.getElementById("megaDailyPuzzles").innerHTML=daily.map(p=>`
+            <div class="match-card"><strong>${escapeHTML(p.title||"Daily Mouseslip Puzzle")}</strong>
+            <p>${escapeHTML(p.description||"")}</p><small>${Number(p.solution_plies)/2} move(s) · Difficulty ${p.difficulty}</small></div>
+        `).join("")||"<p>No daily Mouseslip puzzles have been published yet.</p>";
+        document.getElementById("megaNormalPuzzles").innerHTML=normal.map(p=>`
+            <div class="match-card"><strong>${escapeHTML(p.title||"Normal Chess Puzzle")}</strong>
+            <p>${escapeHTML(p.description||"")}</p><small>${Math.ceil(Number(p.solution_plies)/2)} move(s) · Difficulty ${p.difficulty}</small></div>
+        `).join("")||"<p>No normal chess puzzles have been published yet.</p>";
+        await Promise.all([loadMegaCustomGames(),loadMegaCollections(),loadMegaSurvivalLeaderboard()]);
+    }catch(error){document.getElementById("megaPuzzleStatus").textContent=error.message}
+}
+async function loadMegaCustomGames(){
+    try{
+        const data=await api("/api/mega/custom-games");
+        document.getElementById("megaCustomGames").innerHTML=(data.games||[]).map(g=>`
+            <div class="match-card"><strong>${escapeHTML(g.title)}</strong>
+            <small>${escapeHTML(g.visibility)} · Saved ${new Date(g.created_at).toLocaleDateString()}</small></div>
+        `).join("")||"<p>No saved presets yet.</p>";
+    }catch(error){document.getElementById("megaCustomGames").textContent=error.message}
+}
+async function saveMegaCustomGame(){
+    if(!requireLogin())return;
+    try{
+        const settings=JSON.parse(document.getElementById("megaCustomSettings").value||"{}");
+        const data=await api("/api/mega/custom-games",{method:"POST",body:JSON.stringify({
+            title:document.getElementById("megaCustomTitle").value.trim(),
+            visibility:document.getElementById("megaCustomVisibility").value,settings
+        })});
+        showMessage("megaCustomMessage","Preset saved.");
+        document.getElementById("megaCustomTitle").value="";
+        loadMegaCustomGames();
+    }catch(error){showMessage("megaCustomMessage",error.message,true)}
+}
+async function saveMegaOpeningProgress(){
+    if(!requireLogin())return;
+    try{
+        const data=await api("/api/mega/openings/progress",{method:"POST",body:JSON.stringify({
+            opening_key:document.getElementById("megaOpeningKey").value.trim(),
+            position_index:Number(document.getElementById("megaOpeningIndex").value),
+            success:document.getElementById("megaOpeningSuccess").checked
+        })});
+        showMessage("megaOpeningMessage","Opening practice progress saved.");
+    }catch(error){showMessage("megaOpeningMessage",error.message,true)}
+}
+async function loadMegaCollections(){
+    try{
+        const data=await api("/api/mega/collections");
+        document.getElementById("megaCollections").innerHTML=(data.collections||[]).map(c=>`
+            <div class="match-card"><strong>${escapeHTML(c.title)}</strong>
+            <p>${escapeHTML(c.description||"")}</p><small>Collection ID: ${escapeHTML(c.id)}</small></div>
+        `).join("")||"<p>No collections yet.</p>";
+    }catch(error){document.getElementById("megaCollections").textContent=error.message}
+}
+async function createMegaCollection(){
+    if(!requireLogin())return;
+    try{
+        await api("/api/mega/collections",{method:"POST",body:JSON.stringify({
+            title:document.getElementById("megaCollectionTitle").value.trim(),
+            description:document.getElementById("megaCollectionDescription").value.trim()
+        })});
+        showMessage("megaCollectionMessage","Collection created.");
+        loadMegaCollections();
+    }catch(error){showMessage("megaCollectionMessage",error.message,true)}
+}
+async function addMegaCollectionGame(){
+    if(!requireLogin())return;
+    try{
+        await api("/api/mega/collections/"+encodeURIComponent(document.getElementById("megaCollectionId").value.trim())+"/games",{
+            method:"POST",body:JSON.stringify({match_id:document.getElementById("megaCollectionMatchId").value.trim()})
+        });
+        showMessage("megaCollectionMessage","Game added to collection.");
+    }catch(error){showMessage("megaCollectionMessage",error.message,true)}
+}
+async function loadMegaSurvivalLeaderboard(){
+    try{
+        const data=await api("/api/mega/survival/leaderboard");
+        document.getElementById("megaSurvivalLeaderboard").innerHTML=(data.records||[]).map((r,i)=>`
+            <div class="match-card">${i+1}. ${escapeHTML(r.username)} — ${r.rounds_survived} rounds</div>
+        `).join("")||"<p>No verified survival records yet.</p>";
+    }catch(error){document.getElementById("megaSurvivalLeaderboard").textContent=error.message}
 }
 
 // INITIAL LOAD
