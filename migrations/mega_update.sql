@@ -207,3 +207,7 @@ alter table public.mouseslip_puzzle_runs
     add column if not exists current_rights jsonb not null default '{}'::jsonb,
     add column if not exists current_en_passant jsonb,
     add column if not exists current_step integer not null default 0;
+
+
+-- Optional castling rights for authored puzzle positions.
+alter table public.mouseslip_puzzles add column if not exists castling_rights jsonb not null default '{}'::jsonb;
