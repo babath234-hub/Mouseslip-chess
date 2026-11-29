@@ -1069,13 +1069,24 @@ async function loadSeasonalLeaderboard(){
     }catch(error){container.textContent=error.message}
 }
 
+function mouseslipRankTitle(rating){
+    const value=Number(rating)||0;
+    if(value>=2000)return "Mouseslip Grandmaster";
+    if(value>=1800)return "Mouseslip Master";
+    if(value>=1600)return "Mouseslip Expert";
+    if(value>=1400)return "Mouseslip Competitor";
+    if(value>=1200)return "Mouseslip Challenger";
+    return "Mouseslip Rookie";
+}
+
 // PUBLIC PLAYER PROFILES
 async function viewPublicProfile(username){
     try{
         const data=await api("/api/profile/"+encodeURIComponent(username));
         const player=data.profile||data.player||{},stats=data.stats||player.stats||{};
         document.getElementById("publicProfileTitle").textContent=player.username||username;
-        document.getElementById("publicProfileDetails").innerHTML=avatarMarkup(player.avatar,64)+" <span>Rating: "+Number(player.rating||0)+" · Global rank: "+(player.rank||"—")+" · 🔥 "+Number(player.daily_streak||0)+" day streak</span>";
+        const rankTitle=mouseslipRankTitle(player.rating);
+        document.getElementById("publicProfileDetails").innerHTML=avatarMarkup(player.avatar,64)+" <span>Rating: "+Number(player.rating||0)+" · "+escapeHTML(rankTitle)+" · Global rank: "+(player.rank||"—")+" · 🔥 "+Number(player.daily_streak||0)+" day streak</span>";
         const fields=[
             ["Games played",stats.games_played||0],["Wins",stats.wins||0],
             ["Losses",stats.losses||0],["Current win streak",stats.current_win_streak||0],
@@ -1093,7 +1104,7 @@ async function viewPublicProfile(username){
             <div class="stat-card">${escapeHTML(label)}<strong>${escapeHTML(value)}</strong></div>
         `).join("");
         const titleNames=(data.achievements||[]).map(item=>item.name||item.achievement_name).filter(Boolean);
-        document.getElementById("publicProfileTitles").innerHTML=titleNames.map(name=>`<div class="badge-card"><strong>${escapeHTML(name)}</strong></div>`).join("")||"<p>No titles unlocked yet.</p>";
+        document.getElementById("publicProfileTitles").innerHTML=`<div class="badge-card"><strong>${escapeHTML(rankTitle)}</strong><small>Rating rank</small></div>`+titleNames.map(name=>`<div class="badge-card"><strong>${escapeHTML(name)}</strong></div>`).join("");
         document.getElementById("publicProfileAchievements").innerHTML=(data.achievements||[]).map(item=>`
             <div class="badge-card"><strong>${escapeHTML(item.name||item.achievement_name||"Achievement")}</strong></div>
         `).join("")||"<p>No achievements yet.</p>";
@@ -2476,7 +2487,8 @@ async function loadMyProfile(){
         const data=await api("/api/profile/"+encodeURIComponent(currentUser.username));
         const megaStats=await api("/api/mega/profile/stats").catch(()=>({}));
         const player=data.profile||data.player||currentUser,statistics=data.stats||player.stats||{};
-        details.innerHTML=`${avatarMarkup(player.avatar,64)} <h3>${escapeHTML(player.username)}</h3><p>Rating: ${player.rating}</p>`;
+        const rankTitle=mouseslipRankTitle(player.rating);
+        details.innerHTML=`${avatarMarkup(player.avatar,64)} <h3>${escapeHTML(player.username)}</h3><p>Rating: ${player.rating} · ${escapeHTML(rankTitle)}</p>`;
         document.getElementById("profileDailyStreak").textContent="🔥 Daily streak: "+Number(player.daily_streak||0)+" days · Longest: "+Number(player.longest_daily_streak||0)+" days";
 
         const normalMoves=Number(statistics.normal_moves||0);
@@ -2516,9 +2528,9 @@ async function loadMyProfile(){
         `).join("");
 
         const achievements=data.achievements||[];
-        document.getElementById("profileTitles").innerHTML=achievements.map(item=>`
+        document.getElementById("profileTitles").innerHTML=`<div class="badge-card"><strong>${escapeHTML(rankTitle)}</strong><small>Rating rank</small></div>`+achievements.map(item=>`
             <div class="badge-card"><strong>${escapeHTML(item.name||item.achievement_name||"Title")}</strong></div>
-        `).join("")||"<p>No titles unlocked yet.</p>";
+        `).join("");
         document.getElementById("profileAchievements").innerHTML=achievements.map(item=>`
             <div class="badge-card"><div class="badge-icon">🏅</div>
             <strong>${escapeHTML(item.name||item.achievement_name||"Achievement")}</strong></div>
