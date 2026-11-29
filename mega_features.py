@@ -35,6 +35,71 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
     def move_matches(expected, actual):
         return normalise_move(expected) == normalise_move(actual)
 
+    def generated_daily_puzzle(day_text):
+        """Build a deterministic daily king-capture puzzle without admin setup.
+
+        Eight board symmetries rotate the same verified two-move Mouseslip
+        sequence, so the daily position changes while the solution remains
+        reproducible and uses the real server-side slip eligibility rules.
+        """
+        transforms = (
+            lambda r, c: (r, c),
+            lambda r, c: (r, 7 - c),
+            lambda r, c: (7 - r, c),
+            lambda r, c: (7 - r, 7 - c),
+            lambda r, c: (c, r),
+            lambda r, c: (7 - c, 7 - r),
+            lambda r, c: (c, 7 - r),
+            lambda r, c: (7 - c, r),
+        )
+        day_number = datetime.fromisoformat(day_text).date().toordinal()
+        transform = transforms[day_number % len(transforms)]
+        board = [["." for _ in range(8)] for _ in range(8)]
+        board[0][7] = "k"
+        board[7][0] = "R"
+        board[7][4] = "K"
+        transformed = [["." for _ in range(8)] for _ in range(8)]
+        for row in range(8):
+            for col in range(8):
+                nr, nc = transform(row, col)
+                transformed[nr][nc] = board[row][col]
+
+        def square_coords(square):
+            return 8 - int(square[1]), ord(square[0]) - ord("a")
+
+        def transformed_move(start, end):
+            sr, sc = transform(*square_coords(start))
+            er, ec = transform(*square_coords(end))
+            return {
+                "from": chr(ord("a") + sc) + str(8 - sr),
+                "to": chr(ord("a") + ec) + str(8 - er)
+            }
+
+        solution = [
+            {
+                "intended": transformed_move("a1", "a8"),
+                "actual": transformed_move("a1", "a7"),
+                "opponent_reply": transformed_move("h8", "h7")
+            },
+            {
+                "intended": transformed_move("a7", "g7"),
+                "actual": transformed_move("a7", "h7")
+            }
+        ]
+        return {
+            "puzzle_type": "daily_mouseslip",
+            "title": "Daily Mouseslip Puzzle",
+            "description": "Find the two-move king-capture sequence. The first move has one eligible slip; the final move has two possible slip destinations, but only one captures the king.",
+            "starting_position": transformed,
+            "side_to_move": "white",
+            "castling_rights": {},
+            "solution": solution,
+            "solution_plies": 4,
+            "difficulty": 2,
+            "published_date": day_text,
+            "is_active": True
+        }
+
     @bp.get("/api/mega/puzzles")
     def get_puzzles():
         try:
@@ -42,13 +107,28 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             if error:
                 return error
             today = datetime.now(riyadh).date().isoformat()
+            puzzle_table = supabase.table("mouseslip_puzzles")
             daily = (
-                supabase.table("mouseslip_puzzles").select(
+                puzzle_table.select(
                     "id,puzzle_type,title,description,starting_position,side_to_move,castling_rights,solution_plies,difficulty,published_date"
                 )
                 .eq("is_active", True).eq("published_date", today)
-                .order("puzzle_type").execute()
+                .eq("puzzle_type", "daily_mouseslip").limit(1).execute()
             )
+            if not daily.data:
+                # Guarantee a daily puzzle even before an administrator has
+                # begun publishing a hand-authored daily puzzle schedule.
+                puzzle_table.upsert(
+                    generated_daily_puzzle(today),
+                    on_conflict="puzzle_type,published_date"
+                ).execute()
+                daily = (
+                    puzzle_table.select(
+                        "id,puzzle_type,title,description,starting_position,side_to_move,castling_rights,solution_plies,difficulty,published_date"
+                    )
+                    .eq("is_active", True).eq("published_date", today)
+                    .eq("puzzle_type", "daily_mouseslip").limit(1).execute()
+                )
             run_result = (
                 supabase.table("mouseslip_puzzle_runs").select("*")
                 .eq("player_id", str(player["id"])).eq("run_date", today)
