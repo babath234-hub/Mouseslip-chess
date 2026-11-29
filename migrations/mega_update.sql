@@ -179,3 +179,22 @@ grant select, insert, update, delete on table public.player_customizations to se
 
 -- Optional user-supplied HTTPS background image URL.
 alter table public.player_customizations add column if not exists background_url text not null default '';
+
+
+-- Record local bot/training/survival results for player statistics.
+create table if not exists public.mouseslip_bot_game_results (
+    id uuid primary key default gen_random_uuid(),
+    player_id uuid not null references public.players(id) on delete cascade,
+    game_mode text not null check (game_mode in ('bot','training','survival','dailyChallenge')),
+    bot_difficulty integer not null default 1 check (bot_difficulty between 1 and 4),
+    player_color text not null check (player_color in ('white','black')),
+    won boolean not null default false,
+    move_count integer not null default 0 check (move_count >= 0),
+    mouseslips integer not null default 0 check (mouseslips >= 0),
+    survival_rounds integer not null default 0 check (survival_rounds >= 0),
+    created_at timestamptz not null default now()
+);
+create index if not exists mouseslip_bot_results_player_idx
+    on public.mouseslip_bot_game_results (player_id, created_at desc);
+alter table public.mouseslip_bot_game_results enable row level security;
+grant select, insert, update, delete on table public.mouseslip_bot_game_results to service_role;
