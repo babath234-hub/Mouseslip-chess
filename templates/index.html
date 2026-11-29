@@ -75,6 +75,8 @@ nav button{background:var(--panel2);border:1px solid var(--border);color:white;p
 .square.light{background:var(--light-square)}
 .square.dark{background:var(--dark-square)}
 .square.selected{box-shadow:inset 0 0 0 5px #f6d365}
+.square.intended-preview{outline:5px solid #f0b429;outline-offset:-5px;animation:intendedPulse .3s ease-in-out infinite alternate}
+@keyframes intendedPulse{from{filter:brightness(1)}to{filter:brightness(1.35)}}
 .square.legal::after{content:"";position:absolute;width:23%;height:23%;border-radius:50%;background:#253c4b88}
 .square.capture::after{width:78%;height:78%;border:5px solid #c03939aa;background:transparent}
 .square.lastmove{background-image:linear-gradient(#f7d35a66,#f7d35a66)}
@@ -1315,9 +1317,10 @@ function clearBoardArrows(){
 installBoardArrowControls();
 
 // PLAYER INPUT
-function handleSquareClick(r,c){
+let moveAnimationPending=false;
+async function handleSquareClick(r,c){
     clearBoardArrows();
-    if(gameOver||gameMode==="spectator")return;
+    if(moveAnimationPending||gameOver||gameMode==="spectator")return;
     const piece=board[r][c];
     if((gameMode==="online"||gameMode==="bot"||gameMode==="dailyChallenge"||gameMode==="survival")&&currentTurn!==myColor)return;
     if(!selectedSquare){
@@ -1338,6 +1341,12 @@ function handleSquareClick(r,c){
         renderBoard();return;
     }
     const start=selectedSquare;
+    moveAnimationPending=true;
+    const preview=document.querySelector('.square[data-r="'+r+'"][data-c="'+c+'"]');
+    if(preview)preview.classList.add("intended-preview");
+    await new Promise(resolve=>setTimeout(resolve,320));
+    if(preview)preview.classList.remove("intended-preview");
+    if(gameOver){moveAnimationPending=false;return}
     const eligible=eligibleSlipDestinations(start,intended,legalSquares);
     const allDestinations=legalSquares.map(move=>move.slice());
     const slipped=chooseSlip(start,intended,legalSquares);
@@ -1354,6 +1363,7 @@ function handleSquareClick(r,c){
         });
         // Online move explanations are generated and validated by the server.
         window.lastIntendedSquare=null;window.lastSlipDetails=null;
+        moveAnimationPending=false;
         return;
     }
     const movingColor=currentTurn;
@@ -1368,6 +1378,7 @@ function handleSquareClick(r,c){
         promotion:movingPiece.toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)
     });
     currentTurn=movingColor==="white"?"black":"white";
+    moveAnimationPending=false;
     if(movingColor===myColor&&botIncrement){
         if(movingColor==="white")whiteTime+=botIncrement;else blackTime+=botIncrement;
     }
