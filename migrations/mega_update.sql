@@ -148,7 +148,18 @@ end $$;
 
 grant usage on schema public to service_role;
 
--- Fix the previously diagnosed profile-table permission error without disabling RLS.
+-- Ensure the existing account profile table exists and has server privileges.
+create table if not exists public.player_profiles (
+    player_id text primary key,
+    avatar_type text not null default 'preset'
+        check (avatar_type in ('preset', 'upload')),
+    avatar_value text not null default 'pawn',
+    current_daily_streak integer not null default 0 check (current_daily_streak >= 0),
+    longest_daily_streak integer not null default 0 check (longest_daily_streak >= 0),
+    last_game_date date,
+    updated_at timestamptz not null default now()
+);
+alter table public.player_profiles enable row level security;
 grant select, insert, update, delete on table public.player_profiles to service_role;
 
 
