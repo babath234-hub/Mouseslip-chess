@@ -21,6 +21,8 @@ required = [
     "fen_board:copyBoard(board)",
     "bot_recent_games",
     "function mouseslipRankTitle(rating)",
+    'id="botDifficulty" type="range" min="1" max="4"',
+    'if(!forSurvival)botDifficulty=Number(document.getElementById("botDifficulty").value)',
     "function mouseslipVariantEvaluation(position,sideToMove)",
     "mouseslipVariantEvaluation(position,side)/100",
     "Mouseslip one-ply estimate",
