@@ -402,29 +402,32 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             difficulty = data.get("bot_difficulty", 1)
             player_color = str(data.get("player_color", "white"))
             won = data.get("won")
-            move_count = data.get("move_count", 0)
             survival_rounds = data.get("survival_rounds", 0)
+            moves = data.get("moves") or []
+            if not isinstance(moves, list) or len(moves) > 2000 or any(not isinstance(move, dict) for move in moves):
+                return jsonify({"error": "Move history is invalid."}), 400
             if mode not in ("bot", "training", "survival", "dailyChallenge"):
                 return jsonify({"error": "Invalid game mode."}), 400
             if not isinstance(difficulty, int) or not 1 <= difficulty <= 6:
                 return jsonify({"error": "Bot difficulty must be between 1 and 4."}), 400
             if player_color not in ("white", "black") or not isinstance(won, bool):
                 return jsonify({"error": "Game result is invalid."}), 400
-            if not isinstance(move_count, int) or not 0 <= move_count <= 1000:
+            player_moves = [move for move in moves if move.get("color") == player_color]
+            move_count = len(player_moves)
+            if not 0 <= move_count <= 1000:
                 return jsonify({"error": "Move count is invalid."}), 400
             if not isinstance(survival_rounds, int) or not 0 <= survival_rounds <= 10000:
                 return jsonify({"error": "Survival round count is invalid."}), 400
-            slips = data.get("mouseslips", 0)
-            king_captures = data.get("king_captures", 0)
-            if not isinstance(slips, int) or not 0 <= slips <= move_count:
-                return jsonify({"error": "Mouseslip count is invalid."}), 400
-            if not isinstance(king_captures, int) or not 0 <= king_captures <= move_count:
-                return jsonify({"error": "King capture count is invalid."}), 400
+            slips = sum(1 for move in player_moves if move.get("slipped"))
+            king_captures = sum(
+                1 for move in player_moves
+                if str(move.get("captured", ".")).lower() == "k"
+            )
             result = supabase.table("mouseslip_bot_game_results").insert({
                 "player_id": str(player["id"]), "game_mode": mode,
                 "bot_difficulty": difficulty, "player_color": player_color,
                 "won": won, "move_count": move_count, "mouseslips": slips,
-                "king_captures": king_captures, "survival_rounds": survival_rounds,
+                "king_captures": king_captures, "moves": moves, "survival_rounds": survival_rounds,
                 "created_at": datetime.now(riyadh).isoformat()
             }).execute()
             check_player_achievements_fn(str(player["id"]))
@@ -788,13 +791,38 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             ).eq("player_id", player_id).limit(1).execute()
             puzzle_profile = profile_result.data[0] if profile_result.data else {}
             bot_result_rows = supabase.table("mouseslip_bot_game_results").select(
-                "game_mode,bot_difficulty,won,mouseslips,survival_rounds"
+                "game_mode,bot_difficulty,won,mouseslips,survival_rounds,moves"
             ).eq("player_id", player_id).execute().data or []
             bot_games = len(bot_result_rows)
             bot_wins = sum(1 for row in bot_result_rows if row.get("won"))
             bot_slips = sum(int(row.get("mouseslips", 0) or 0) for row in bot_result_rows)
             bot_by_difficulty = {}
             for row in bot_result_rows:
+                saved_moves = row.get("moves") or []
+                if isinstance(saved_moves, str):
+                    import json
+                    try:
+                        saved_moves = json.loads(saved_moves)
+                    except (TypeError, ValueError):
+                        saved_moves = []
+                own_moves = [
+                    move for move in saved_moves
+                    if isinstance(move, dict) and move.get("color") in ("white", "black")
+                ]
+                if own_moves:
+                    first = own_moves[0]
+                    opening = str(first.get("intended_to") or first.get("to") or "?")
+                    opening_item = opening_counts.setdefault(opening, {"move": opening, "games": 0, "wins": 0})
+                    opening_item["games"] += 1
+                    if row.get("won"):
+                        opening_item["wins"] += 1
+                for move in own_moves:
+                    piece = str(move.get("piece", "")).lower()
+                    if piece:
+                        piece_counts[piece] = piece_counts.get(piece, 0) + 1
+                    if move.get("slipped"):
+                        destination = str(move.get("to", "?"))
+                        slip_destinations[destination] = slip_destinations.get(destination, 0) + 1
                 key = str(row.get("bot_difficulty", 1))
                 item = bot_by_difficulty.setdefault(key, {"difficulty": int(key), "games": 0, "wins": 0})
                 item["games"] += 1
