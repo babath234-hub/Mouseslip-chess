@@ -47,18 +47,18 @@ def is_eligible_slip(board, intended, actual):
 
 
 starts = [match.start() for match in re.finditer(
-    r"insert into public\\.mouseslip_puzzles", sql, flags=re.IGNORECASE
+    r"insert into public\.mouseslip_puzzles", sql, flags=re.IGNORECASE
 )]
 validated = 0
 for block_index, start in enumerate(starts):
     end = starts[block_index + 1] if block_index + 1 < len(starts) else len(sql)
     block = sql[start:end]
-    title_match = re.search(r"'normal_chess'\\s*,\\s*'([^']+)'", block)
+    title_match = re.search(r"'normal_chess'\s*,\s*'([^']+)'", block)
     if not title_match:
         continue
     title = title_match.group(1)
     seed_block = block.split("where not exists", 1)[0]
-    json_values = re.findall(r"'(\\[\\s*.*?\\])'::jsonb", seed_block, flags=re.DOTALL)
+    json_values = re.findall(r"'(\[\s*.*?\])'::jsonb", seed_block, flags=re.DOTALL)
     if len(json_values) != 2:
         raise SystemExit(f"Could not parse the board and solution for {title!r}.")
 
