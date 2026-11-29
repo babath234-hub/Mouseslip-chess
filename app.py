@@ -2348,8 +2348,13 @@ def check_player_achievements(player_id):
 
     try:
         stats = get_player_stats(player_id)
-        games = int(stats.get("games_played", 0) or 0)
-        wins = int(stats.get("wins", 0) or 0)
+        online_games = int(stats.get("games_played", 0) or 0)
+        online_wins = int(stats.get("wins", 0) or 0)
+        bot_rows = supabase.table("mouseslip_bot_game_results").select(
+            "won"
+        ).eq("player_id", player_id).execute().data or []
+        games = online_games + len(bot_rows)
+        wins = online_wins + sum(1 for row in bot_rows if row.get("won"))
         streak = int(
             stats.get("longest_win_streak", 0)
             or stats.get("longest_win_streak", 0)
@@ -2364,7 +2369,7 @@ def check_player_achievements(player_id):
             unlock_player_achievement(player_id, "veteran")
         if streak >= 5:
             unlock_player_achievement(player_id, "winning_streak")
-        if wins >= 25:
+        if online_wins >= 25:
             unlock_player_achievement(player_id, "online_champion")
 
         daily = (
@@ -4444,7 +4449,8 @@ def health():
 from mega_features import create_mega_blueprint
 app.register_blueprint(create_mega_blueprint(
     supabase, require_player, current_player,
-    pseudo_moves, apply_move, update_castling_rights, piece_color
+    pseudo_moves, apply_move, update_castling_rights, piece_color,
+    check_player_achievements
 ))
 
 
