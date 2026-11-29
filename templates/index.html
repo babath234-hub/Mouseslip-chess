@@ -189,6 +189,18 @@ header{padding:12px}.container{width:96%;margin:14px auto}
 
 <section id="megaHubScreen" class="screen">
     <div class="panel">
+        <h2>More Ways to Play</h2>
+        <p>Choose a training activity or challenge yourself against increasingly difficult bots.</p>
+        <div class="row wrap">
+            <button class="primary" onclick="startSurvivalGame()">Start Survival Mode</button>
+            <button class="secondary" onclick="showScreen('trainingScreen')">Training Mode</button>
+            <button class="secondary" onclick="showScreen('openingPracticeScreen')">Opening Practice</button>
+            <button class="secondary" onclick="showScreen('friendChallengeScreen')">Friend Challenge</button>
+        </div>
+        <p id="survivalStatus" class="message">Survival progress: not started.</p>
+    </div>
+    
+    <div class="panel">
         <h2>Mouseslip Chess — Mega Update Hub</h2>
         <p>Explore the new training, puzzle, custom-game and collection tools. Puzzle content appears here when it has been published.</p>
         <div class="stat-grid">
@@ -529,6 +541,46 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <article class="academy-card"><h3>Strategy</h3><p>Consider every eligible destination before moving. Avoid plans that depend on one exact square when another eligible square could leave a piece exposed.</p></article>
         </div>
         <button class="secondary" onclick="showScreen('homeScreen')">Back to Home</button>
+    </div>
+</section>
+
+<section id="trainingScreen" class="screen">
+    <div class="panel">
+        <h2>Training Mode</h2>
+        <p>Practise against the bot without affecting your online rating. Choose a difficulty and time control, then play a full Mouseslip game.</p>
+        <label>Bot difficulty</label>
+        <select id="trainingDifficulty"><option value="1">Easy</option><option value="2" selected>Normal</option><option value="3">Hard</option><option value="4">Expert</option></select>
+        <label>Time control</label>
+        <select id="trainingTime"><option value="0">Unlimited</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option></select>
+        <button class="primary" onclick="startTrainingGame()">Start Training Game</button>
+        <button class="secondary" onclick="showScreen('megaHubScreen')">Back</button>
+    </div>
+</section>
+
+<section id="openingPracticeScreen" class="screen">
+    <div class="panel">
+        <h2>Opening Practice</h2>
+        <p>Study the first moves of well-known openings. These are practice lines, not guaranteed best moves in every position.</p>
+        <label>Choose an opening</label>
+        <select id="openingLibrary" onchange="renderOpeningLesson()">
+            <option value="italian">Italian Game</option>
+            <option value="ruy">Ruy Lopez</option>
+            <option value="sicilian">Sicilian Defence</option>
+            <option value="queens">Queen's Gambit</option>
+        </select>
+        <div id="openingLesson" class="match-card"></div>
+        <button class="secondary" onclick="saveOpeningLessonProgress()">Save my progress</button>
+        <p id="openingLessonStatus"></p>
+        <button class="secondary" onclick="showScreen('megaHubScreen')">Back</button>
+    </div>
+</section>
+
+<section id="friendChallengeScreen" class="screen">
+    <div class="panel">
+        <h2>Friend Challenges</h2>
+        <p>Challenge a friend from the normal starting position using a private lobby. To challenge from a custom position, save the position as a custom game first; custom-position invitations are not yet connected.</p>
+        <button class="primary" onclick="showScreen('onlineScreen')">Open Online Games</button>
+        <button class="secondary" onclick="showScreen('megaHubScreen')">Back</button>
     </div>
 </section>
 
@@ -947,7 +999,7 @@ function startBotGame(){
     clearBoardArrows();
     if(!currentUser){showScreen("accountScreen");showMessage("accountMessage","Log in before playing.");return}
     botGeneration++;botThinking=false;
-    lastIntendedMove=null;gameMode="bot";gameUnlimited=false;isTournamentGame=false;
+    lastIntendedMove=null;gameMode=survivalActive?"survival":"bot";gameUnlimited=false;isTournamentGame=false;
     botDifficulty=Number(document.getElementById("botDifficulty").value);
     botColor=document.getElementById("botColor").value;
     botTime=Number(document.getElementById("botSeconds").value);
@@ -1577,7 +1629,7 @@ async function chooseStockfishBotMove(){
     }
 }
 async function botMove(){
-    if(gameOver||(gameMode!=="bot"&&gameMode!=="dailyChallenge")||currentTurn===myColor||botThinking)return;
+    if(gameOver||(gameMode!=="bot"&&gameMode!=="dailyChallenge"&&gameMode!=="survival")||currentTurn===myColor||botThinking)return;
     botThinking=true;
     const generation=botGeneration,startedAt=gameStartTime,mode=gameMode,turn=currentTurn;
     try{
@@ -1586,7 +1638,7 @@ async function botMove(){
         if(generation!==botGeneration||startedAt!==gameStartTime||mode!==gameMode||turn!==currentTurn||gameOver)return;
         if(!move){
             const botStatus=document.getElementById("gameStatus")?.textContent||"";
-            if((mode==="bot"||mode==="dailyChallenge")&&(botStatus.startsWith("Stockfish could not")||botStatus.startsWith("Stockfish error:"))){
+            if((mode==="bot"||mode==="dailyChallenge"||mode==="survival")&&(botStatus.startsWith("Stockfish could not")||botStatus.startsWith("Stockfish error:"))){
                 // A failed engine request is not a chess result. Pause instead of awarding a false win.
                 gameOver=true;stopClock();return;
             }
@@ -1650,6 +1702,27 @@ function endLocalGame(winner,reason){
                 .catch(error=>showMessage("dailyMessage",error.message,true));
         }else{
             showMessage("dailyMessage","You got "+result+". The challenge goal is "+currentDailyChallenge.goal+".");
+        }
+        return;
+    }
+    if(gameMode==="survival"){
+        const survived=winner===myColor;
+        if(survived){
+            lastGameResultText="Round "+survivalRound+" survived!";
+            document.getElementById("gameStatus").textContent=lastGameResultText;
+            document.getElementById("survivalStatus").textContent="You survived "+survivalRound+" round(s). Continue to the next challenge.";
+            const banner=document.getElementById("lastGameResult");
+            banner.classList.remove("hidden");
+            banner.innerHTML="";
+            const label=document.createElement("span");label.textContent=lastGameResultText+" ";
+            const button=document.createElement("button");button.className="primary";button.textContent="Next round";button.onclick=continueSurvivalRound;
+            banner.append(label,button);
+        }else{
+            survivalActive=false;
+            lastGameResultText="Survival ended after "+Math.max(0,survivalRound-1)+" completed round(s).";
+            document.getElementById("gameStatus").textContent=lastGameResultText+" — "+reason;
+            document.getElementById("survivalStatus").textContent=lastGameResultText;
+            showLastGameResult();
         }
         return;
     }
@@ -2706,6 +2779,60 @@ async function replyFeedback(feedbackId){
     }catch(error){alert(error.message)}
 }
 
+// SURVIVAL, TRAINING AND OPENING PRACTICE
+let survivalRound=0;
+let survivalActive=false;
+const openingLessons={
+    italian:{name:"Italian Game",moves:["1. e4 e5","2. Nf3 Nc6","3. Bc4 Bc5"],idea:"Develop quickly and aim pressure at the f7 square."},
+    ruy:{name:"Ruy Lopez",moves:["1. e4 e5","2. Nf3 Nc6","3. Bb5"],idea:"Develop the bishop and put pressure on the knight defending e5."},
+    sicilian:{name:"Sicilian Defence",moves:["1. e4 c5","2. Nf3 d6","3. d4 cxd4"],idea:"Black challenges the centre asymmetrically and creates active counterplay."},
+    queens:{name:"Queen's Gambit",moves:["1. d4 d5","2. c4 e6","3. Nc3 Nf6"],idea:"White offers the c-pawn to challenge Black's central pawn structure."}
+};
+function renderOpeningLesson(){
+    const key=document.getElementById("openingLibrary")?.value||"italian";
+    const lesson=openingLessons[key];if(!lesson)return;
+    document.getElementById("openingLesson").innerHTML="<strong>"+escapeHTML(lesson.name)+"</strong><p>"+lesson.moves.map(escapeHTML).join("<br>")+"</p><p>"+escapeHTML(lesson.idea)+"</p>";
+}
+function saveOpeningLessonProgress(){
+    const key=document.getElementById("openingLibrary")?.value||"italian";
+    const index=openingLessons[key].moves.length;
+    document.getElementById("openingLessonStatus").textContent="Opening lesson reviewed. Saving progress...";
+    api("/api/mega/openings/progress",{method:"POST",body:JSON.stringify({opening_key:key,position_index:index,success:true})})
+        .then(()=>{document.getElementById("openingLessonStatus").textContent="Progress saved for "+openingLessons[key].name+"."})
+        .catch(error=>{document.getElementById("openingLessonStatus").textContent=error.message});
+}
+function startTrainingGame(){
+    document.getElementById("botDifficulty").value=document.getElementById("trainingDifficulty").value;
+    document.getElementById("botSeconds").value=document.getElementById("trainingTime").value;
+    document.getElementById("botIncrement").value="0";
+    survivalActive=false;
+    startBotGame();
+    document.getElementById("gameTitle").textContent="Training Mode";
+}
+function startSurvivalGame(){
+    if(!requireLogin())return;
+    survivalRound=1;survivalActive=true;
+    document.getElementById("survivalStatus").textContent="Round 1 — Easy bot. Win to advance.";
+    document.getElementById("botDifficulty").value="1";
+    document.getElementById("botSeconds").value="0";
+    document.getElementById("botIncrement").value="0";
+    startBotGame();
+    gameMode="survival";
+    document.getElementById("gameTitle").textContent="Survival Mode — Round 1";
+    document.getElementById("gameOpponent").textContent="Bot — Easy";
+}
+function continueSurvivalRound(){
+    if(!survivalActive)return;
+    survivalRound++;
+    const difficulty=Math.min(4,Math.ceil(survivalRound/2));
+    document.getElementById("botDifficulty").value=String(difficulty);
+    document.getElementById("survivalStatus").textContent="Round "+survivalRound+" — "+(["","Easy","Normal","Hard","Expert"][difficulty])+" bot.";
+    startBotGame();
+    gameMode="survival";
+    document.getElementById("gameTitle").textContent="Survival Mode — Round "+survivalRound;
+    document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert"][difficulty]);
+}
+
 // MEGA UPDATE HUB
 async function loadMegaHub(){
     if(!requireLogin())return;
@@ -2822,6 +2949,7 @@ async function loadMegaSurvivalLeaderboard(){
 // INITIAL LOAD
 async function initialise(){
     await loadAccount();
+    renderOpeningLesson();
     loadLeaderboard();
     loadGameOfTheDay();
     if(currentUser&&currentUser.is_admin)loadAdminFeedback();
