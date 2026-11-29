@@ -786,7 +786,7 @@ async function loadLeaderboard(){
         const data=await api("/api/leaderboard"+(search?"?q="+encodeURIComponent(search):""));
         const players=data.players||data.leaderboard||[];
         document.getElementById("leaderboardRows").innerHTML=players.map((player,index)=>`
-            <tr><td>${player.rank||index+1}</td><td><button class="secondary" onclick="viewPublicProfile('${escapeHTML(player.username)}')">${escapeHTML(player.username)}</button></td><td>${player.rating}</td></tr>
+            <tr><td>${player.rank||index+1}</td><td>${avatarMarkup(player.avatar,32)} <button class="secondary" onclick="viewPublicProfile('${escapeHTML(player.username)}')">${escapeHTML(player.username)}</button></td><td>${player.rating}</td></tr>
         `).join("")||"<tr><td colspan='3'>No players found.</td></tr>";
     }catch(error){
         document.getElementById("leaderboardRows").innerHTML=`<tr><td colspan="3">${escapeHTML(error.message)}</td></tr>`;
@@ -1591,6 +1591,17 @@ function watchLiveGame(code){
     socket.emit("spectate_game",{room:code});
 }
 
+function setGameOpponent(name){
+    const element=document.getElementById("gameOpponent");
+    const username=String(name||"Opponent");
+    element.textContent="Playing against "+username;
+    if(username==="Opponent"||username==="Bot"||username.startsWith("Bot —"))return;
+    api("/api/players/search?q="+encodeURIComponent(username)).then(data=>{
+        const player=(data.players||[]).find(item=>item.username.toLowerCase()===username.toLowerCase());
+        if(player)element.innerHTML=avatarMarkup(player.avatar,34)+" "+escapeHTML("Playing against "+username);
+    }).catch(()=>{});
+}
+
 // ONLINE MATCHMAKING
 function findOnlineMatch(){
     if(!requireLogin())return;
@@ -1675,7 +1686,7 @@ socket.on("match_found",data=>{
     board=initialBoard();currentTurn="white";
     whiteTime=gameUnlimited?0:Number(data.seconds);blackTime=gameUnlimited?0:Number(data.seconds);
     document.getElementById("gameTitle").textContent=data.tournament?"Tournament Match":data.rated?"Rated Online Game":"Private Game";
-    document.getElementById("gameOpponent").textContent="Playing against "+(data.opponent||"Opponent");
+    setGameOpponent(data.opponent||"Opponent");
     restoreLastGameResult();
     document.getElementById("gameChatPanel").classList.remove("hidden");
     document.getElementById("restartGameButton").classList.remove("hidden");
