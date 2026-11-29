@@ -1294,6 +1294,7 @@ function buildLocalDestinationEligibility(start,intended,allDestinations,eligibl
                 ?"Excluded by the knight exception: it moves behind the piece or does not continue in the intended rank direction."
                 :"Excluded: this legal destination is more than one square away from the intended destination.";
         }
+        if(isCapture&&!isEligible&&!isIntended)reason+=" It is a legal capture, but it is outside the Mouseslip eligibility rule.";
         return {square:squareName(r,c),status:isIntended?"intended":isEligible?"eligible":"excluded",reason,capture:isCapture};
     });
     const eligible=all.filter(item=>item.status==="eligible").map(item=>item.square);
