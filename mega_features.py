@@ -44,7 +44,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             today = datetime.now(riyadh).date().isoformat()
             daily = (
                 supabase.table("mouseslip_puzzles").select(
-                    "id,puzzle_type,title,description,starting_position,side_to_move,solution_plies,difficulty,published_date"
+                    "id,puzzle_type,title,description,starting_position,side_to_move,castling_rights,solution_plies,difficulty,published_date"
                 )
                 .eq("is_active", True).eq("published_date", today)
                 .order("puzzle_type").execute()
@@ -74,6 +74,64 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             })
         except Exception:
             return db_error("loading puzzle hub")
+
+    @bp.post("/api/mega/puzzles")
+    def publish_puzzle():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            if not player.get("is_admin"):
+                return jsonify({"error": "Only an administrator can publish puzzles."}), 403
+            data = request.get_json(silent=True) or {}
+            puzzle_type = str(data.get("puzzle_type", "daily_mouseslip"))
+            title = str(data.get("title", "")).strip()[:120]
+            description = str(data.get("description", "")).strip()[:1000]
+            board = data.get("starting_position")
+            side = str(data.get("side_to_move", "white"))
+            solution = data.get("solution")
+            difficulty = data.get("difficulty", 1)
+            solution_plies = data.get("solution_plies", 2)
+            if puzzle_type not in ("daily_mouseslip", "normal_chess"):
+                return jsonify({"error": "Invalid puzzle type."}), 400
+            if not title or side not in ("white", "black"):
+                return jsonify({"error": "Puzzle title and side to move are required."}), 400
+            allowed = {".", "p", "n", "b", "r", "q", "k", "P", "N", "B", "R", "Q", "K"}
+            if not isinstance(board, list) or len(board) != 8 or any(
+                not isinstance(row, list) or len(row) != 8 for row in board
+            ) or any(piece not in allowed for row in board for piece in row):
+                return jsonify({"error": "Starting position must be an 8 by 8 board with valid piece codes."}), 400
+            if not isinstance(solution, list) or not 1 <= len(solution) <= 4:
+                return jsonify({"error": "Provide a solution containing 1 to 4 player moves."}), 400
+            if not isinstance(difficulty, int) or not 1 <= difficulty <= 5:
+                return jsonify({"error": "Difficulty must be between 1 and 5."}), 400
+            if not isinstance(solution_plies, int) or not 2 <= solution_plies <= 8:
+                return jsonify({"error": "Puzzle length must be 2 to 4 moves."}), 400
+            for step in solution:
+                if not isinstance(step, dict) or not isinstance(step.get("intended"), dict) or not isinstance(step.get("actual"), dict):
+                    return jsonify({"error": "Each solution step needs intended and actual moves."}), 400
+                if not step.get("opponent_reply") and step is not solution[-1]:
+                    return jsonify({"error": "Every non-final player move needs an opponent_reply."}), 400
+            published_date = data.get("published_date")
+            if puzzle_type == "daily_mouseslip":
+                published_date = str(published_date or datetime.now(riyadh).date().isoformat())
+            else:
+                published_date = None
+            result = supabase.table("mouseslip_puzzles").insert({
+                "puzzle_type": puzzle_type, "title": title,
+                "description": description, "starting_position": board,
+                "side_to_move": side,
+                "castling_rights": data.get("castling_rights") or {},
+                "solution": solution, "solution_plies": solution_plies,
+                "difficulty": difficulty, "published_date": published_date,
+                "is_active": True
+            }).execute()
+            return jsonify({"success": True, "puzzle": {
+                key: value for key, value in (result.data[0] if result.data else {}).items()
+                if key != "solution"
+            }})
+        except Exception:
+            return db_error("publishing puzzle")
 
     @bp.post("/api/mega/puzzles/attempt")
     def attempt_puzzle():
