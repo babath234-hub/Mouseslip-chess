@@ -562,6 +562,25 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <article class="academy-card"><h3>Promotion</h3><p>A pawn reaching the last rank promotes to a queen, rook, bishop or knight. The selected promotion can itself slip to a different promotion piece.</p></article>
             <article class="academy-card"><h3>Winning</h3><p>Mouseslip Chess uses king capture. Capture the opposing king to win; normal checkmate is not the win condition.</p></article>
             <article class="academy-card"><h3>Strategy</h3><p>Consider every eligible destination before moving. Avoid plans that depend on one exact square when another eligible square could leave a piece exposed.</p></article>
+            <article class="academy-card"><h3>Understanding probability</h3><p>If there are three eligible alternatives, each is equally likely under the current random selection rule. The intended square is not included in that alternative count.</p></article>
+            <article class="academy-card"><h3>Common mistake: assuming the exact square</h3><p>Do not build a plan that only works if a rook, bishop or queen reaches one precise square when another nearby legal destination is eligible.</p></article>
+            <article class="academy-card"><h3>Common mistake: forgetting captures</h3><p>A capture can mouseslip too. Check whether the alternative destination still captures a piece, or whether it lands on an empty square instead.</p></article>
+            <article class="academy-card"><h3>Advanced tactic: safe destinations</h3><p>Before choosing an intended move, inspect every eligible alternative and consider which pieces could be captured on the opponent's next turn.</p></article>
+            <article class="academy-card"><h3>Advanced tactic: flexible threats</h3><p>Prefer threats that remain useful from several possible landing squares. A plan that survives more than one outcome is often more reliable.</p></article>
+            <article class="academy-card"><h3>Endgame planning</h3><p>In king-and-piece endings, keep your king active and avoid relying on a single exact rook or pawn square. Remember that capturing the king wins.</p></article>
+            <article class="academy-card"><h3>Reviewing a game</h3><p>Use the move history and replay analysis to compare intended and actual destinations, review slip probabilities and learn which plans were too fragile.</p></article>
+        </div>
+        <div class="panel">
+            <h3>Interactive rule checks</h3>
+            <p><strong>Rook example:</strong> A rook on d4 intends to move to d6. Is d5 a legal mouseslip destination?</p>
+            <button class="secondary" onclick="checkAcademyExample('rook',true)">Legal</button>
+            <button class="secondary" onclick="checkAcademyExample('rook',false)">Illegal</button>
+            <p id="academyRookAnswer" aria-live="polite"></p>
+            <divider></divider>
+            <p><strong>Knight exception:</strong> A knight on e4 intends f6. Can it slip to d2, which goes in the opposite rank direction?</p>
+            <button class="secondary" onclick="checkAcademyExample('knight',false)">Yes</button>
+            <button class="secondary" onclick="checkAcademyExample('knight',true)">No</button>
+            <p id="academyKnightAnswer" aria-live="polite"></p>
         </div>
         <button class="secondary" onclick="showScreen('homeScreen')">Back to Home</button>
     </div>
@@ -2841,6 +2860,12 @@ async function replyFeedback(feedbackId){
     }catch(error){alert(error.message)}
 }
 
+function checkAcademyExample(kind,answer){
+    const target=document.getElementById(kind==="rook"?"academyRookAnswer":"academyKnightAnswer");
+    const correct=kind==="rook"?answer===true:answer===true;
+    if(kind==="rook")target.textContent=correct?"Correct. d5 is on the rook's file and one square from the intended d6 destination.":"Not quite. d5 is a legal rook destination and is next to d6.";
+    else target.textContent=correct?"Correct. A knight cannot slip behind the intended rank direction.":"Not quite. d2 moves in the opposite rank direction, so it is excluded.";
+}
 // SURVIVAL, TRAINING AND OPENING PRACTICE
 let survivalRound=0;
 let survivalActive=false;
