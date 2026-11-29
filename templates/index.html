@@ -85,6 +85,11 @@ nav button{background:var(--panel2);border:1px solid var(--border);color:white;p
 .piece.black-piece{color:#151515;text-shadow:0 1px 2px #fff8}
 .piece.classic{font-family:Georgia,"Times New Roman",serif;font-weight:400}.piece.modern{font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif;font-weight:700;font-size:1.12em;-webkit-text-stroke:0;filter:none;transform:scale(1.04);text-shadow:none}.piece.modern.white-piece{color:#fff;text-shadow:none;-webkit-text-stroke:0}.piece.modern.black-piece{color:#000;text-shadow:none;-webkit-text-stroke:0}
 .piece.simple{font-family:Arial,sans-serif;font-size:.68em;font-weight:900;line-height:1;border:2px solid currentColor;border-radius:50%;width:1.15em;height:1.15em;display:flex;align-items:center;justify-content:center}
+.piece.bold{font-family:Georgia,"Times New Roman",serif;font-weight:900;transform:scale(1.08)}
+.piece.mono{font-family:"Segoe UI Symbol","Noto Sans Symbols 2",sans-serif;font-weight:600;text-shadow:none}
+.piece.outline{-webkit-text-stroke:1.2px currentColor;text-shadow:none}
+.piece.outline.white-piece{color:#fff;-webkit-text-stroke:1.2px #222}
+.piece.outline.black-piece{color:#111;-webkit-text-stroke:1.2px #fff}
 #arrowLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
 #gameInfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
 .clock{background:#182131;border:2px solid #354258;border-radius:12px;padding:12px 14px;min-width:0;text-align:center;display:flex;flex-direction:column;gap:5px;transition:border-color .15s,background .15s}
@@ -437,7 +442,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <label>Board theme</label>
         <select id="boardTheme"><option value="classic">Classic</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Purple</option><option value="dark">Dark</option><option value="wood">Wood</option><option value="red">Red</option><option value="teal">Teal</option><option value="marble">Marble</option></select>
         <label>Piece theme</label>
-        <select id="pieceTheme"><option value="classic">Classic</option><option value="modern">Modern (Neo-inspired)</option><option value="simple">Simple</option></select>
+        <select id="pieceTheme"><option value="classic">Classic</option><option value="modern">Modern (Neo-inspired)</option><option value="bold">Bold</option><option value="mono">Monochrome</option><option value="outline">Outline</option><option value="simple">Simple</option></select>
         <label>Website background</label>
         <select id="backgroundTheme"><option value="midnight">Midnight</option><option value="slate">Slate</option><option value="forest">Forest</option><option value="sand">Sand</option><option value="violet">Violet</option></select>
         <button class="primary" onclick="saveCustomization()">Save Customisation</button>
