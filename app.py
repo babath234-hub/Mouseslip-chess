@@ -2351,7 +2351,7 @@ def check_player_achievements(player_id):
         online_games = int(stats.get("games_played", 0) or 0)
         online_wins = int(stats.get("wins", 0) or 0)
         bot_rows = supabase.table("mouseslip_bot_game_results").select(
-            "won"
+            "won,king_captures"
         ).eq("player_id", player_id).execute().data or []
         games = online_games + len(bot_rows)
         wins = online_wins + sum(1 for row in bot_rows if row.get("won"))
@@ -2390,7 +2390,7 @@ def check_player_achievements(player_id):
         total_king_captures = sum(
             int(row.get("king_captures", 0) or 0)
             for row in (killer_result.data or [])
-        )
+        ) + sum(int(row.get("king_captures", 0) or 0) for row in bot_rows)
         if total_king_captures >= 10:
             unlock_player_achievement(player_id, "king_hunter")
     except Exception:
