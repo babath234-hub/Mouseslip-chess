@@ -318,3 +318,9 @@ where not exists (
     select 1 from public.mouseslip_puzzles
     where puzzle_type = 'normal_chess' and title = 'Win the Queen'
 );
+
+
+-- Preserve the initial board and side to move so custom-position friend games replay correctly.
+alter table public.match_history
+    add column if not exists starting_position jsonb,
+    add column if not exists starting_side text not null default 'white';
