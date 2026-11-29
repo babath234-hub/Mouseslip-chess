@@ -274,6 +274,7 @@ header{padding:12px;justify-content:center}
         <label><input id="megaOpeningSuccess" type="checkbox" style="width:auto;margin-right:8px">I completed this practice step successfully</label>
         <button class="secondary" onclick="saveMegaOpeningProgress()">Save practice progress</button>
         <div id="megaOpeningMessage"></div>
+        <h3>Saved opening progress</h3><div id="megaOpeningProgress"><p>Loading progress...</p></div>
     </div>
     <div class="panel">
         <h2>Game Collections</h2>
@@ -3089,7 +3090,7 @@ async function loadMegaHub(){
             <p>${escapeHTML(p.description||"")}</p><small>${Math.ceil(Number(p.solution_plies)/2)} move(s) · Difficulty ${p.difficulty}</small>
             <button class="primary" onclick="startMegaPuzzle('${escapeHTML(p.id)}')">Play puzzle</button></div>
         `).join("")||"<p>No normal chess puzzles have been published yet.</p>";
-        await Promise.all([loadMegaCustomGames(),loadMegaCollections(),loadMegaSurvivalLeaderboard(),loadMegaPeriodLeaderboard()]);
+        await Promise.all([loadMegaCustomGames(),loadMegaCollections(),loadMegaSurvivalLeaderboard(),loadMegaPeriodLeaderboard(),loadMegaOpeningProgress()]);
         await loadMegaProfileStats();
     }catch(error){document.getElementById("megaPuzzleStatus").textContent=error.message}
 }
@@ -3156,6 +3157,17 @@ async function playMegaCustomGame(id){
     startBotGame();
     document.getElementById("gameTitle").textContent="Custom Game — "+preset.title;
 }
+async function loadMegaOpeningProgress(){
+    const target=document.getElementById("megaOpeningProgress");
+    if(!target)return;
+    try{
+        const data=await api("/api/mega/openings/progress");
+        target.innerHTML=(data.progress||[]).map(row=>`
+            <div class="match-card"><strong>${escapeHTML(row.opening_key)}</strong>
+            <p>Position ${row.position_index} · ${row.successful_attempts} successful / ${row.attempts} attempts</p></div>
+        `).join("")||"<p>No opening progress saved yet.</p>";
+    }catch(error){target.textContent=error.message}
+}
 async function saveMegaOpeningProgress(){
     if(!requireLogin())return;
     try{
@@ -3164,7 +3176,7 @@ async function saveMegaOpeningProgress(){
             position_index:Number(document.getElementById("megaOpeningIndex").value),
             success:document.getElementById("megaOpeningSuccess").checked
         })});
-        showMessage("megaOpeningMessage","Opening practice progress saved.");
+        showMessage("megaOpeningMessage","Opening practice progress saved.");loadMegaOpeningProgress();
     }catch(error){showMessage("megaOpeningMessage",error.message,true)}
 }
 async function loadMegaCollections(){
