@@ -1772,6 +1772,7 @@ socket.on("match_result",data=>{
         const rating=data.ratings[myColor];
         if(rating&&currentUser){currentUser.rating=rating;updateAccountUI()}
     }
+    if(currentUser)loadAccount();
 });
 socket.on("draw_status",data=>{document.getElementById("gameStatus").textContent=data.message||"Draw offer update.";});
 socket.on("draw_error",data=>{document.getElementById("gameStatus").textContent=data.error||"Draw offer unavailable.";});
