@@ -378,8 +378,10 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                     piece not in {".", "p", "n", "b", "r", "q", "k", "P", "N", "B", "R", "Q", "K"}
                     for row in position for piece in row
                 )
+                or sum(piece == "K" for row in position for piece in row) != 1
+                or sum(piece == "k" for row in position for piece in row) != 1
             ):
-                return jsonify({"error": "Starting position must be an 8 by 8 board using valid chess piece codes."}), 400
+                return jsonify({"error": "Starting position must be an 8 by 8 board with valid piece codes and exactly one king of each colour."}), 400
             result = supabase.table("mouseslip_custom_games").insert({
                 "created_by": str(player["id"]), "title": title,
                 "settings": settings, "starting_position": position,
