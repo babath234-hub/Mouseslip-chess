@@ -1,0 +1,35 @@
+"""Static regression checks for the browser-side two-brain bot."""
+from pathlib import Path
+
+html = Path("templates/index.html").read_text(encoding="utf-8")
+
+required = [
+    "async function requestStockfishEvaluation(fen,depth)",
+    "function simulateSlipPosition(move,destination)",
+    "async function chooseBotSlipDestination(move,alternatives)",
+    "lowerValueAttackers",
+    "if(level<=1)",
+    "if(level===2)",
+    "const depth=level===3?6:(level===4?10:(level===5?12:14));",
+    "setoption name UCI_LimitStrength value false",
+    "setoption name Skill Level value 20",
+    "const alternatives=eligibleSlipDestinations(move.from,move.to,destinations);",
+    "await chooseBotSlipDestination(move,alternatives)",
+]
+missing = [item for item in required if item not in html]
+if missing:
+    raise SystemExit("Missing bot second-brain behaviour: " + ", ".join(missing))
+
+if "botSlipChance" in html:
+    raise SystemExit("Bot still has a chance to skip an eligible Mouseslip.")
+if 'id="lastGameResult"' in html or "Previous game:" in html:
+    raise SystemExit("The Previous Game result panel was not fully removed.")
+if "restoreLastGameResult" in html or "showLastGameResult" in html:
+    raise SystemExit("A removed Previous Game UI function is still referenced.")
+
+start = html.index("function startBotGame(")
+start_block = html[start:html.index("// CHESS RULE HELPERS", start)]
+if 'lastGameResultText=""' not in start_block or 'getElementById("gameStatus")' not in start_block:
+    raise SystemExit("Starting a bot game does not clear the previous result/status.")
+
+print("Bot second-brain tiers, guaranteed eligible slips and result-panel removal verified.")
