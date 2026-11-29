@@ -230,3 +230,6 @@ alter table public.mouseslip_bot_game_results add column if not exists king_capt
 -- Ensure the king-capture check is also present on an existing bot-results table.
 alter table public.mouseslip_bot_game_results drop constraint if exists mouseslip_bot_game_results_king_captures_check;
 alter table public.mouseslip_bot_game_results add constraint mouseslip_bot_game_results_king_captures_check check (king_captures >= 0);
+
+
+alter table public.mouseslip_bot_game_results add column if not exists moves jsonb not null default '[]'::jsonb;
