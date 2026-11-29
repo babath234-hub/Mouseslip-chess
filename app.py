@@ -1404,7 +1404,7 @@ def customization():
         }
 
         allowed_pieces = {
-            "classic", "modern", "simple"
+            "classic", "modern", "bold", "mono", "outline", "simple"
         }
 
         if board not in allowed_boards:
