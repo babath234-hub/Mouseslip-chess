@@ -147,3 +147,6 @@ begin
 end $$;
 
 grant usage on schema public to service_role;
+
+-- Fix the previously diagnosed profile-table permission error without disabling RLS.
+grant select, insert, update, delete on table public.player_profiles to service_role;
