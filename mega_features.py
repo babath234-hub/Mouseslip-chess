@@ -520,6 +520,19 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
         except Exception:
             return db_error("loading period leaderboard")
 
+    @bp.get("/api/mega/openings/progress")
+    def get_opening_progress():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            result = supabase.table("mouseslip_opening_progress").select(
+                "opening_key,position_index,attempts,successful_attempts,updated_at"
+            ).eq("player_id", str(player["id"])).order("updated_at", desc=True).execute()
+            return jsonify({"progress": result.data or []})
+        except Exception:
+            return db_error("loading opening practice progress")
+
     @bp.post("/api/mega/openings/progress")
     def save_opening_progress():
         try:
