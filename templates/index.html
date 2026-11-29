@@ -2892,13 +2892,15 @@ function startMegaPuzzle(puzzleId){
 async function submitMegaPuzzleMove(start,intended,actual){
     if(!activeMegaPuzzle)return;
     const piece=board[start[0]][start[1]];
-    const promotion=piece.toLowerCase()==="p"&&(actual[0]===0||actual[0]===7)?requestedPromotion():"q";
+    const promotes=piece.toLowerCase()==="p"&&(actual[0]===0||actual[0]===7);
+    const intendedPromotion=promotes?requestedPromotion():null;
+    const actualPromotion=promotes?slipPromotion(intendedPromotion):null;
     try{
         const data=await api("/api/mega/puzzles/attempt",{method:"POST",body:JSON.stringify({
             puzzle_id:activeMegaPuzzle.id,
-            intended_move:{from:squareName(start[0],start[1]),to:squareName(intended[0],intended[1]),promotion},
-            actual_move:{from:squareName(start[0],start[1]),to:squareName(actual[0],actual[1]),promotion},
-            promotion
+            intended_move:{from:squareName(start[0],start[1]),to:squareName(intended[0],intended[1]),...(intendedPromotion?{promotion:intendedPromotion}:{})},
+            actual_move:{from:squareName(start[0],start[1]),to:squareName(actual[0],actual[1]),...(actualPromotion?{promotion:actualPromotion}:{})},
+            promotion:actualPromotion||"q"
         })});
         document.getElementById("megaPuzzleLives").textContent=data.lives_remaining;
         if(Array.isArray(data.board))board=data.board.map(row=>row.slice());
