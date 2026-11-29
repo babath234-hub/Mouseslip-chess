@@ -43,7 +43,9 @@ def create_mega_blueprint(supabase, require_player, current_player):
                 return error
             today = datetime.now(riyadh).date().isoformat()
             daily = (
-                supabase.table("mouseslip_puzzles").select("*")
+                supabase.table("mouseslip_puzzles").select(
+                    "id,puzzle_type,title,description,starting_position,side_to_move,solution_plies,difficulty,published_date"
+                )
                 .eq("is_active", True).eq("published_date", today)
                 .order("puzzle_type").execute()
             )
@@ -65,7 +67,7 @@ def create_mega_blueprint(supabase, require_player, current_player):
                 "run": run,
                 "normal_puzzles": (
                     supabase.table("mouseslip_puzzles").select(
-                        "id,title,description,difficulty,solution_plies"
+                        "id,title,description,starting_position,side_to_move,difficulty,solution_plies"
                     ).eq("puzzle_type", "normal_chess")
                     .eq("is_active", True).order("created_at").limit(50).execute().data or []
                 )
@@ -264,10 +266,26 @@ def create_mega_blueprint(supabase, require_player, current_player):
             player, error = player_or_error()
             if error:
                 return error
-            result = supabase.table("mouseslip_game_collections").select("*").eq(
+            own = supabase.table("mouseslip_game_collections").select("*").eq(
                 "player_id", str(player["id"])
             ).order("updated_at", desc=True).execute()
-            return jsonify({"collections": result.data or []})
+            public = supabase.table("mouseslip_game_collections").select(
+                "id,player_id,title,description,visibility,created_at,updated_at"
+            ).eq("visibility", "public").neq(
+                "player_id", str(player["id"])
+            ).order("updated_at", desc=True).limit(100).execute()
+            ids = list({str(row["player_id"]) for row in (public.data or [])})
+            names = {}
+            if ids:
+                players = supabase.table("players").select("id,username").in_("id", ids).execute()
+                names = {str(row["id"]): row["username"] for row in (players.data or [])}
+            public_rows = public.data or []
+            for row in public_rows:
+                row["creator"] = names.get(str(row["player_id"]), "Player")
+            return jsonify({
+                "collections": own.data or [],
+                "public_collections": public_rows
+            })
         except Exception:
             return db_error("loading game collections")
 
@@ -317,6 +335,34 @@ def create_mega_blueprint(supabase, require_player, current_player):
             return jsonify({"success": True})
         except Exception:
             return db_error("adding game to collection")
+
+    @bp.get("/api/mega/collections/<collection_id>/games")
+    def get_collection_games(collection_id):
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            collection = supabase.table("mouseslip_game_collections").select(
+                "id,player_id,title,description,visibility"
+            ).eq("id", collection_id).limit(1).execute()
+            if not collection.data:
+                return jsonify({"error": "Collection not found."}), 404
+            item = collection.data[0]
+            if str(item["player_id"]) != str(player["id"]) and item["visibility"] != "public":
+                return jsonify({"error": "Collection not found."}), 404
+            links = supabase.table("mouseslip_collection_games").select(
+                "match_id,added_at"
+            ).eq("collection_id", collection_id).order("added_at", desc=True).execute()
+            ids = [row["match_id"] for row in (links.data or [])]
+            games = []
+            if ids:
+                result = supabase.table("match_history").select(
+                    "match_id,white_player,black_player,winner_id,created_at,reason"
+                ).in_("match_id", ids).execute()
+                games = result.data or []
+            return jsonify({"collection": item, "games": games})
+        except Exception:
+            return db_error("loading collection games")
 
     @bp.post("/api/mega/analysis/<match_id>")
     def save_game_analysis(match_id):
