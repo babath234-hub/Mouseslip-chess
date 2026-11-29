@@ -418,7 +418,9 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <label>Board theme</label>
         <select id="boardTheme"><option value="classic">Classic</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Purple</option><option value="dark">Dark</option><option value="wood">Wood</option><option value="red">Red</option><option value="teal">Teal</option><option value="marble">Marble</option></select>
         <label>Piece theme</label>
-        <select id="pieceTheme"><option value="classic">Classic</option><option value="modern">Modern</option><option value="simple">Simple</option></select>
+        <select id="pieceTheme"><option value="classic">Classic</option><option value="modern">Modern (Neo-inspired)</option><option value="simple">Simple</option></select>
+        <label>Website background</label>
+        <select id="backgroundTheme"><option value="midnight">Midnight</option><option value="slate">Slate</option><option value="forest">Forest</option><option value="sand">Sand</option><option value="violet">Violet</option></select>
         <button class="primary" onclick="saveCustomization()">Save Customisation</button>
         <div id="customizationMessage"></div>
     </div>
@@ -603,7 +605,7 @@ let whiteTime=300,blackTime=300,clockInterval=null,lastMove=null;
 let gameUnlimited=false,isTournamentGame=false;
 let localEnPassant=null;
 let localCastlingRights={whiteKing:true,whiteQueen:true,blackKing:true,blackQueen:true};
-let gameMoves=[],customBoardTheme="classic",customPieceTheme="classic";
+let gameMoves=[],customBoardTheme="classic",customPieceTheme="classic",customBackgroundTheme="midnight";
 let replayStates=[],replayMoves=[],replayIndex=0,replayMatchId=null;
 let challengeEditorBoard=null,currentDailyChallenge=null;
 let gameStartTime=0,analysisArrows=[];
@@ -1158,6 +1160,10 @@ function renderBoard(){
     }
     applyBoardTheme();
     renderBoardArrows();
+}
+function applyBackgroundTheme(){
+    const backgrounds={midnight:"#10131c",slate:"#18212d",forest:"#14241d",sand:"#2b241b",violet:"#201a2d"};
+    document.body.style.backgroundColor=backgrounds[customBackgroundTheme]||backgrounds.midnight;
 }
 function applyBoardTheme(){
     const themes={
@@ -2112,8 +2118,11 @@ async function loadMyProfile(){
         if(customizationData.customization){
             customBoardTheme=customizationData.customization.board_theme||"classic";
             customPieceTheme=customizationData.customization.piece_theme||"classic";
+            customBackgroundTheme=customizationData.customization.background_theme||"midnight";
             document.getElementById("boardTheme").value=customBoardTheme;
             document.getElementById("pieceTheme").value=customPieceTheme;
+            document.getElementById("backgroundTheme").value=customBackgroundTheme;
+            applyBackgroundTheme();
         }
         const data=await api("/api/profile/"+encodeURIComponent(currentUser.username));
         const player=data.profile||data.player||currentUser,statistics=data.stats||player.stats||{};
@@ -2518,11 +2527,12 @@ async function saveCustomization(){
     if(!requireLogin())return;
     customBoardTheme=document.getElementById("boardTheme").value;
     customPieceTheme=document.getElementById("pieceTheme").value;
+    customBackgroundTheme=document.getElementById("backgroundTheme").value;
     try{
         await api("/api/player/customization",{method:"POST",body:JSON.stringify({
-            board_theme:customBoardTheme,piece_theme:customPieceTheme
+            board_theme:customBoardTheme,piece_theme:customPieceTheme,background_theme:customBackgroundTheme
         })});
-        showMessage("customizationMessage","Customisation saved.");renderBoard();
+        showMessage("customizationMessage","Customisation saved.");applyBackgroundTheme();renderBoard();
     }catch(error){showMessage("customizationMessage",error.message,true)}
 }
 
