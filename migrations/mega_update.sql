@@ -159,6 +159,14 @@ create table if not exists public.player_profiles (
     last_game_date date,
     updated_at timestamptz not null default now()
 );
+-- Upgrade an existing profile table as well as supporting fresh installations.
+alter table public.player_profiles
+    add column if not exists avatar_type text not null default 'preset',
+    add column if not exists avatar_value text not null default 'pawn',
+    add column if not exists current_daily_streak integer not null default 0,
+    add column if not exists longest_daily_streak integer not null default 0,
+    add column if not exists last_game_date date,
+    add column if not exists updated_at timestamptz not null default now();
 alter table public.player_profiles enable row level security;
 grant select, insert, update, delete on table public.player_profiles to service_role;
 
