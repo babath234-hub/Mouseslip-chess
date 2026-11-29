@@ -1222,6 +1222,8 @@ function handleSquareClick(r,c){
             intended_to:squareName(intended[0],intended[1]),
             promotion
         });
+        // Online move explanations are generated and validated by the server.
+        window.lastIntendedSquare=null;window.lastSlipDetails=null;
         return;
     }
     const movingColor=currentTurn;
