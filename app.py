@@ -4010,40 +4010,69 @@ def complete_daily_challenge():
 
 
 # ============================================================
-# GAME OF THE DAY
+# FEATURED GAMES
 # ============================================================
 
 @app.route("/api/game-of-the-day")
 def game_of_the_day():
     try:
+        # Use a bounded recent sample so the homepage stays responsive.
         result = (
-            supabase.table("game_of_the_day")
-            .select("*")
-            .limit(1)
-            .execute()
-        )
-
-        if not result.data:
-            return jsonify({
-                "game": None
-            })
-
-        selected = result.data[0]
-
-        match = (
             supabase.table("match_history")
             .select("*")
-            .eq("match_id", selected["match_id"])
-            .limit(1)
+            .order("created_at", desc=True)
+            .limit(1000)
             .execute()
         )
+        games = result.data or []
+
+        if not games:
+            return jsonify({
+                "game": None,
+                "most_mouseslips": None,
+                "fewest_mouseslips": None
+            })
+
+        def move_list(game):
+            moves = game.get("moves") or []
+            if isinstance(moves, str):
+                try:
+                    moves = json.loads(moves)
+                except (TypeError, ValueError):
+                    return []
+            return moves if isinstance(moves, list) else []
+
+        def slip_count(game):
+            return sum(
+                1 for move in move_list(game)
+                if isinstance(move, dict) and bool(move.get("slipped"))
+            )
+
+        # The same random game is shown throughout each Saudi calendar day.
+        today = datetime.now(RIYADH).date().isoformat()
+        daily_random = random.Random(today)
+        game_of_day = daily_random.choice(games)
+
+        counts = [(game, slip_count(game)) for game in games]
+        most_count = max(count for _, count in counts)
+        fewest_count = min(count for _, count in counts)
+        most_games = [game for game, count in counts if count == most_count]
+        fewest_games = [game for game, count in counts if count == fewest_count]
 
         return jsonify({
-            "game": match.data[0] if match.data else None
+            "game": game_of_day,
+            "most_mouseslips": {
+                "game": daily_random.choice(most_games),
+                "count": most_count
+            },
+            "fewest_mouseslips": {
+                "game": daily_random.choice(fewest_games),
+                "count": fewest_count
+            }
         })
 
     except Exception:
-        return database_error("loading game of the day")
+        return database_error("loading featured games")
 
 
 # ============================================================
