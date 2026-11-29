@@ -18,7 +18,7 @@ The Render service must continue to use the server-side Supabase secret/service-
 
 ## Daily and normal puzzle publishing
 
-The migration seeds one verified two-move daily Mouseslip puzzle for the day after the migration is run. If a daily puzzle is not scheduled for a date, the server generates one automatically from a deterministic 48-position rotation. The Mega Update Hub also includes an administrator-only puzzle publisher for scheduling hand-authored daily puzzles and adding normal-chess puzzles. The logged-in account must have `is_admin = true`.
+The migration seeds one verified two-move daily Mouseslip puzzle for the day after the migration is run and a reusable two-move normal-chess tactics puzzle. If a daily puzzle is not scheduled for a date, the server generates one automatically from a deterministic 48-position rotation. The Mega Update Hub also includes an administrator-only puzzle publisher for scheduling hand-authored daily puzzles and adding normal-chess puzzles. The logged-in account must have `is_admin = true`.
 
 - Daily Mouseslip puzzles use `daily_mouseslip` and a publication date. You can schedule future dates.
 - Normal chess puzzles use `normal_chess`.
