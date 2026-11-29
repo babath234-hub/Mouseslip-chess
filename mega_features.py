@@ -349,4 +349,91 @@ def create_mega_blueprint(supabase, require_player, current_player):
         except Exception:
             return db_error("loading game analysis")
 
+    @bp.get("/api/mega/profile/stats")
+    def mega_profile_stats():
+        try:
+            player, error = player_or_error()
+            if error:
+                return error
+            player_id = str(player["id"])
+            white_games = supabase.table("match_history").select(
+                "match_id,white_player,black_player,winner_id,moves,created_at,is_private,reason"
+            ).eq("white_player", player_id).order("created_at", desc=True).limit(500).execute().data or []
+            black_games = supabase.table("match_history").select(
+                "match_id,white_player,black_player,winner_id,moves,created_at,is_private,reason"
+            ).eq("black_player", player_id).order("created_at", desc=True).limit(500).execute().data or []
+            by_id = {str(game.get("match_id")): game for game in white_games + black_games}
+            games = sorted(by_id.values(), key=lambda game: game.get("created_at") or "", reverse=True)
+            wins = sum(1 for game in games if str(game.get("winner_id")) == player_id)
+            piece_counts = {}
+            slip_destinations = {}
+            opening_counts = {}
+            total_slips = 0
+            personal_best = []
+            for game in games:
+                moves = game.get("moves") or []
+                if isinstance(moves, str):
+                    import json
+                    try:
+                        moves = json.loads(moves)
+                    except (TypeError, ValueError):
+                        moves = []
+                if not isinstance(moves, list):
+                    continue
+                own_moves = [move for move in moves if isinstance(move, dict) and str(move.get("player_id")) == player_id]
+                game_slips = 0
+                for move in own_moves:
+                    piece = str(move.get("piece", "")).lower()
+                    if piece:
+                        piece_counts[piece] = piece_counts.get(piece, 0) + 1
+                    if move.get("slipped"):
+                        total_slips += 1
+                        game_slips += 1
+                        destination = str(move.get("to", "?"))
+                        slip_destinations[destination] = slip_destinations.get(destination, 0) + 1
+                if own_moves:
+                    first = own_moves[0]
+                    opening = str(first.get("intended_to") or first.get("to") or "?")
+                    item = opening_counts.setdefault(opening, {"move": opening, "games": 0, "wins": 0})
+                    item["games"] += 1
+                    if str(game.get("winner_id")) == player_id:
+                        item["wins"] += 1
+                if str(game.get("winner_id")) == player_id:
+                    personal_best.append({
+                        "match_id": game.get("match_id"),
+                        "created_at": game.get("created_at"),
+                        "mouseslips": game_slips,
+                        "reason": game.get("reason") or "Completed game"
+                    })
+            stats_result = supabase.table("player_stats").select("*").eq(
+                "player_id", player_id
+            ).limit(1).execute()
+            stats = stats_result.data[0] if stats_result.data else {}
+            total = len(games)
+            favourite = max(piece_counts, key=piece_counts.get) if piece_counts else None
+            opening_rows = sorted(
+                opening_counts.values(),
+                key=lambda row: (-row["wins"], -row["games"], row["move"])
+            )[:10]
+            slip_rows = sorted(
+                ({"square": square, "count": count} for square, count in slip_destinations.items()),
+                key=lambda row: (-row["count"], row["square"])
+            )[:10]
+            personal_best.sort(key=lambda row: (-row["mouseslips"], row["created_at"] or ""))
+            return jsonify({
+                "games_played": total,
+                "wins": wins,
+                "losses": max(0, total - wins),
+                "win_rate": round((wins / total) * 100, 1) if total else 0,
+                "longest_win_streak": int(stats.get("longest_win_streak", 0) or 0),
+                "total_mouseslips": total_slips,
+                "favourite_piece": favourite,
+                "piece_move_counts": piece_counts,
+                "common_slip_destinations": slip_rows,
+                "most_successful_opening_moves": opening_rows,
+                "personal_best_games": personal_best[:10]
+            })
+        except Exception:
+            return db_error("loading mega profile statistics")
+
     return bp
