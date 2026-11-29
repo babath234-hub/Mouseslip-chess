@@ -286,6 +286,67 @@ def create_mega_blueprint(supabase, require_player, current_player):
         except Exception:
             return db_error("loading survival leaderboard")
 
+    @bp.get("/api/mega/leaderboard")
+    def mega_leaderboard():
+        try:
+            period = str(request.args.get("period", "alltime"))
+            if period not in ("daily", "weekly", "alltime"):
+                return jsonify({"error": "Choose daily, weekly or alltime."}), 400
+            if period == "alltime":
+                stats = supabase.table("player_stats").select(
+                    "player_id,wins,games_played,longest_win_streak"
+                ).order("wins", desc=True).limit(100).execute().data or []
+                ids = [str(row["player_id"]) for row in stats]
+                players = supabase.table("players").select("id,username,rating").in_(
+                    "id", ids
+                ).execute().data if ids else []
+                names = {str(row["id"]): row for row in (players or [])}
+                rows = [{
+                    "player_id": str(row["player_id"]),
+                    "username": names.get(str(row["player_id"]), {}).get("username", "Player"),
+                    "rating": names.get(str(row["player_id"]), {}).get("rating", 0),
+                    "wins": int(row.get("wins", 0) or 0),
+                    "games": int(row.get("games_played", 0) or 0),
+                    "streak": int(row.get("longest_win_streak", 0) or 0)
+                } for row in stats]
+            else:
+                now = datetime.now(riyadh)
+                start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+                if period == "weekly":
+                    start = start.replace(hour=0) - __import__("datetime").timedelta(days=start.weekday())
+                games = supabase.table("match_history").select(
+                    "white_player,black_player,winner_id,created_at"
+                ).gte("created_at", start.isoformat()).order(
+                    "created_at", desc=True
+                ).limit(2000).execute().data or []
+                tally = {}
+                for game in games:
+                    winner = str(game.get("winner_id") or "")
+                    if not winner:
+                        continue
+                    item = tally.setdefault(winner, {"wins": 0, "games": 0})
+                    item["wins"] += 1
+                for game in games:
+                    for key in ("white_player", "black_player"):
+                        player_id = str(game.get(key) or "")
+                        if player_id:
+                            tally.setdefault(player_id, {"wins": 0, "games": 0})["games"] += 1
+                ids = list(tally)
+                players = supabase.table("players").select("id,username,rating").in_(
+                    "id", ids
+                ).execute().data if ids else []
+                names = {str(row["id"]): row for row in (players or [])}
+                rows = [{
+                    "player_id": player_id,
+                    "username": names.get(player_id, {}).get("username", "Player"),
+                    "rating": names.get(player_id, {}).get("rating", 0),
+                    "wins": value["wins"], "games": value["games"], "streak": 0
+                } for player_id, value in tally.items()]
+            rows.sort(key=lambda row: (-row["wins"], -row["rating"], row["username"].lower()))
+            return jsonify({"period": period, "leaderboard": rows[:50]})
+        except Exception:
+            return db_error("loading period leaderboard")
+
     @bp.post("/api/mega/openings/progress")
     def save_opening_progress():
         try:
