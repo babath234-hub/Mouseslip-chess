@@ -25,6 +25,7 @@ The migration seeds one verified two-move daily Mouseslip puzzle for the day aft
 - Puzzle solutions contain 2–4 player moves. Each non-final player move needs an `opponent_reply`.
 - Each step needs an `intended` move and the expected slipped `actual` move. Optional `acceptable_actual` can list more than one accepted slipped destination.
 - The solution is kept on the server and is not returned by the puzzle-list API.
+- Normal-chess puzzles are checked with `python-chess` standard legal-move rules; Mouseslip puzzles use the variant's own move rules.
 
 Example solution structure (illustrative only; it is not a verified puzzle position):
 
