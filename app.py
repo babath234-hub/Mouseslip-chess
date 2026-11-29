@@ -1997,10 +1997,15 @@ def make_move(
 
     nr, nc = end
 
+    # Store the random seed with the move so the promotion decision can
+    # be reproduced exactly when analysing or replaying this game.
+    random_seed = secrets.randbits(63)
+    move_rng = random.Random(random_seed)
+
     # Promotion itself also mouseslips: selecting one piece results in
     # a randomly selected different promotion piece.
     if piece.lower() == "p" and nr in (0, 7):
-        promotion = random.choice([
+        promotion = move_rng.choice([
             option for option in PROMOTIONS if option != promotion
         ])
 
@@ -2074,6 +2079,7 @@ def make_move(
         ),
         "piece": piece,
         "player_id": player_id,
+        "random_seed": random_seed,
         "slipped": slipped,
         "eligible_destinations": [
             square_name(destination[0], destination[1])
