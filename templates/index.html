@@ -1143,7 +1143,7 @@ function applyLocalMove(start,end,promotion="q"){
     const allNames=(slipDetails.all||[]).map(move=>squareName(move[0],move[1]));
     const excludedNames=allNames.filter(square=>square!==intendedSquare&&!eligibleNames.includes(square));
     gameMoves.push({
-        from:squareName(r,c),to:squareName(nr,nc),piece,captured,
+        from:squareName(r,c),to:squareName(nr,nc),piece,color,captured,
         intended_to:intendedSquare,slipped:intendedSquare!==squareName(nr,nc),
         eligible_destinations:eligibleNames,
         excluded_destinations:excludedNames.map(square=>({square,reason:type==="n"?"Knight exception: behind or different rank direction.":"Not adjacent to the intended destination."})),
