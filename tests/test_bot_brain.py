@@ -15,6 +15,12 @@ required = [
     "setoption name Skill Level value 20",
     "const alternatives=eligibleSlipDestinations(move.from,move.to,destinations);",
     "await chooseBotSlipDestination(move,alternatives)",
+    "async function viewBotReplay(resultId)",
+    "currentGameStartingPosition=copyBoard(board)",
+    "starting_position:currentGameStartingPosition",
+    "fen_board:copyBoard(board)",
+    "bot_recent_games",
+    "function mouseslipRankTitle(rating)",
 ]
 missing = [item for item in required if item not in html]
 if missing:
