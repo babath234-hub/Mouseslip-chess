@@ -2079,17 +2079,33 @@ def make_move(
     all_destinations = list(destinations)
     eligible_destinations = list(alternatives)
     excluded_destinations = []
+    destination_eligibility = []
     for destination in all_destinations:
+        destination_name = square_name(destination[0], destination[1])
         if destination == intended_end:
-            continue
-        if destination in eligible_destinations:
-            continue
-        if piece.lower() == "n":
-            reason = "Knight exception: this square moves behind or in a different rank direction."
+            status = "intended"
+            reason = "This was the destination you intended; it is not counted as an alternative."
+        elif destination in eligible_destinations:
+            status = "eligible"
+            reason = (
+                "Eligible: the knight slip continues in the permitted forward rank direction."
+                if piece.lower() == "n" else
+                "Eligible: this legal square is within one square of the intended destination."
+            )
         else:
-            reason = "This square is not adjacent to the intended destination."
-        excluded_destinations.append({
-            "square": square_name(destination[0], destination[1]),
+            status = "excluded"
+            reason = (
+                "Excluded by the knight exception: this square goes behind the piece or does not continue in the intended rank direction."
+                if piece.lower() == "n" else
+                "Excluded because this legal square is more than one square away from the intended destination."
+            )
+            excluded_destinations.append({
+                "square": destination_name,
+                "reason": reason
+            })
+        destination_eligibility.append({
+            "square": destination_name,
+            "status": status,
             "reason": reason
         })
 
@@ -2138,6 +2154,7 @@ def make_move(
             for destination in eligible_destinations
         ],
         "excluded_destinations": excluded_destinations,
+        "destination_eligibility": destination_eligibility,
         "slip_probability": probability,
         "slip_explanation": slip_explanation,
         "captured": captured_piece != ".",
