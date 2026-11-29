@@ -1062,7 +1062,7 @@ async function login(){
     const password=document.getElementById("loginPassword").value;
     try{
         const data=await api("/api/login",{method:"POST",body:JSON.stringify({username,password})});
-        currentUser=data.player||data.user;updateAccountUI();socket.emit("register_presence");
+        currentUser=data.player||data.user;updateAccountUI();await loadCustomization();socket.emit("register_presence");
         showMessage("accountMessage","Logged in successfully.");
     }catch(error){showMessage("accountMessage",error.message,true)}
 }
@@ -1071,7 +1071,7 @@ async function register(){
     const password=document.getElementById("registerPassword").value;
     try{
         const data=await api("/api/register",{method:"POST",body:JSON.stringify({username,password})});
-        currentUser=data.player||data.user;updateAccountUI();socket.emit("register_presence");
+        currentUser=data.player||data.user;updateAccountUI();await loadCustomization();socket.emit("register_presence");
         showMessage("accountMessage","Account created successfully.");
     }catch(error){showMessage("accountMessage",error.message,true)}
 }
@@ -3005,6 +3005,7 @@ function renderReplay(){
         if(move?.promotion)parts.push("Promoted to: "+(pieceNames[String(move.promotion).toLowerCase()]||"piece"));
         detail.textContent=parts.join(" · ");
     }
+    applyBoardTheme();
 }
 function replayFirst(){replayIndex=0;renderReplay()}
 function replayBack(){replayIndex=Math.max(0,replayIndex-1);renderReplay()}
