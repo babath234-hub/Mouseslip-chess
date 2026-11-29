@@ -1446,14 +1446,15 @@ async function handleSquareClick(r,c){
         return;
     }
     if(gameMode==="online"){
-        const promotion=board[start[0]][start[1]].toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)?requestedPromotion():"q";
+        // Send the intended move only. The server chooses the actual random
+        // mouseslip destination and records its seed for an identical replay.
+        const promotion=board[start[0]][start[1]].toLowerCase()==="p"&&(intended[0]===0||intended[0]===7)?requestedPromotion():"q";
         socket.emit("online_move",{
             from:squareName(start[0],start[1]),
-            to:squareName(slipped[0],slipped[1]),
+            to:squareName(intended[0],intended[1]),
             intended_to:squareName(intended[0],intended[1]),
             promotion
         });
-        // Online move explanations are generated and validated by the server.
         window.lastIntendedSquare=null;window.lastSlipDetails=null;
         moveAnimationPending=false;
         return;
