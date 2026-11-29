@@ -95,6 +95,12 @@ nav button{background:var(--panel2);border:1px solid var(--border);color:white;p
 #chatMessages{max-height:180px;overflow-y:auto;background:#111725;padding:10px;border-radius:8px}
 #moveList{max-height:190px;overflow-y:auto;background:#111725;padding:10px;border-radius:8px;font-size:13px}
 .move-line{padding:4px 0;border-bottom:1px solid #293146}
+.move-details{margin:5px 0 8px 22px;color:var(--muted);font-size:12px}
+.move-details summary{cursor:pointer;color:#a9caff}
+.move-details ul{margin:5px 0;padding-left:18px}
+.academy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.academy-card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:14px}
+.academy-card h3{margin-top:0}
 .chat-line{padding:5px 0;border-bottom:1px solid #293146}
 #gameStatus{text-align:center;font-weight:bold;margin:12px}
 #lastGameResult{text-align:center;padding:10px;margin:10px 0;background:#182131;border:1px solid #52627a;border-radius:9px;font-weight:700;color:#f4d58a}
@@ -1901,6 +1907,17 @@ function renderMoveList(){
         line.appendChild(document.createTextNode(name+" "+(move.from||"?")+" → "+actual));
         if(move.slipped||intended!==actual)line.appendChild(document.createTextNode(" (intended "+intended+")"));
         if(move.captured||move.captured_piece&&move.captured_piece!==".")line.appendChild(document.createTextNode(" ×"));
+        const details=document.createElement("details");details.className="move-details";
+        const summary=document.createElement("summary");summary.textContent="Mouseslip explanation";details.appendChild(summary);
+        const explanation=document.createElement("p");
+        explanation.textContent=move.slip_explanation||((move.slipped||intended!==actual)?"The actual destination differed from the intended destination.":"No saved explanation is available for this older move.");
+        details.appendChild(explanation);
+        const eligible=Array.isArray(move.eligible_destinations)?move.eligible_destinations:[];
+        const eligibleLine=document.createElement("p");eligibleLine.textContent="Eligible alternatives: "+(eligible.length?eligible.join(", "):"none");details.appendChild(eligibleLine);
+        if(eligible.length){const chance=document.createElement("p");chance.textContent="Chance for each alternative: "+(Number(move.slip_probability||0)*100).toFixed(1)+"%";details.appendChild(chance)}
+        const excluded=Array.isArray(move.excluded_destinations)?move.excluded_destinations:[];
+        if(excluded.length){const list=document.createElement("ul");excluded.forEach(item=>{const li=document.createElement("li");li.textContent=(typeof item==="string"?item:item.square+": "+item.reason);list.appendChild(li)});details.appendChild(list)}
+        line.appendChild(details);
         return line.outerHTML;
     }).join("");
     target.scrollTop=target.scrollHeight;
