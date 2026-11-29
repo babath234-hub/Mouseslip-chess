@@ -271,9 +271,36 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 step_index += 1
 
             completed = correct and step_index >= len(solution)
+            puzzle_streak = None
             if completed:
                 completed_ids = list(completed_ids)
                 completed_ids.append(puzzle_id)
+                if puzzle.get("puzzle_type") == "daily_mouseslip":
+                    profile_result = supabase.table("player_profiles").select(
+                        "puzzle_current_streak,puzzle_longest_streak,last_puzzle_date"
+                    ).eq("player_id", str(player["id"])).limit(1).execute()
+                    profile = profile_result.data[0] if profile_result.data else {}
+                    last_date = profile.get("last_puzzle_date")
+                    if str(last_date or "") == today:
+                        current_streak = int(profile.get("puzzle_current_streak", 0) or 0)
+                    elif str(last_date or "") == (datetime.now(riyadh).date().fromordinal(datetime.now(riyadh).date().toordinal()-1).isoformat()):
+                        current_streak = int(profile.get("puzzle_current_streak", 0) or 0) + 1
+                    else:
+                        current_streak = 1
+                    longest_streak = max(
+                        int(profile.get("puzzle_longest_streak", 0) or 0),
+                        current_streak
+                    )
+                    supabase.table("player_profiles").upsert({
+                        "player_id": str(player["id"]),
+                        "puzzle_current_streak": current_streak,
+                        "puzzle_longest_streak": longest_streak,
+                        "last_puzzle_date": today,
+                        "updated_at": datetime.now(riyadh).isoformat()
+                    }, on_conflict="player_id").execute()
+                    puzzle_streak = {
+                        "current": current_streak, "longest": longest_streak
+                    }
             status = "out_of_lives" if lives == 0 else "active"
             update_values = {
                 "lives_remaining": lives,
@@ -307,6 +334,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 "lives_remaining": lives, "puzzle_completed": completed,
                 "step_index": step_index, "retry_from_start": not correct,
                 "board": board, "side_to_move": side,
+                "puzzle_streak": puzzle_streak,
                 "run": updated.data[0] if updated.data else update_values
             })
         except ValueError as exc:
@@ -713,6 +741,10 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                         "mouseslips": game_slips,
                         "reason": game.get("reason") or "Completed game"
                     })
+            profile_result = supabase.table("player_profiles").select(
+                "puzzle_current_streak,puzzle_longest_streak"
+            ).eq("player_id", player_id).limit(1).execute()
+            puzzle_profile = profile_result.data[0] if profile_result.data else {}
             bot_result_rows = supabase.table("mouseslip_bot_game_results").select(
                 "game_mode,bot_difficulty,won,mouseslips,survival_rounds"
             ).eq("player_id", player_id).execute().data or []
@@ -761,7 +793,9 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                     {**row, "win_rate": round((row["wins"] / row["games"]) * 100, 1) if row["games"] else 0}
                     for row in sorted(bot_by_difficulty.values(), key=lambda item: item["difficulty"])
                 ],
-                "survival_best_round": survival_best
+                "survival_best_round": survival_best,
+                "puzzle_current_streak": int(puzzle_profile.get("puzzle_current_streak", 0) or 0),
+                "puzzle_longest_streak": int(puzzle_profile.get("puzzle_longest_streak", 0) or 0)
             })
         except Exception:
             return db_error("loading mega profile statistics")
