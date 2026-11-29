@@ -163,3 +163,21 @@ for item in theme_regression_requirements:
         raise SystemExit("Theme regression check missing: " + item)
 
 print("Saved theme restoration and replay board theme application verified.")
+
+
+# Online eligibility records must explain capture candidates, including
+# en-passant destinations, and keep a machine-readable capture flag.
+server_capture_requirements = [
+    "is_en_passant_destination = (",
+    "is_capture_destination = (",
+    '"capture": is_capture_destination',
+    "This destination is also a legal capture.",
+]
+for item in server_capture_requirements:
+    if item not in app:
+        raise SystemExit("Server capture explanation missing: " + item)
+
+if "It is a legal capture, but it is outside the Mouseslip eligibility rule." not in html:
+    raise SystemExit("Local excluded capture explanation is missing.")
+
+print("Local and online move histories explain capture eligibility, including en passant.")
