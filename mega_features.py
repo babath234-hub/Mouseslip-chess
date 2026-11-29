@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, jsonify, request
 
 
-def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves_fn, apply_move_fn, update_castling_rights_fn, piece_color_fn):
+def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves_fn, apply_move_fn, update_castling_rights_fn, piece_color_fn, check_player_achievements_fn):
     bp = Blueprint("mega_features", __name__)
     riyadh = ZoneInfo("Asia/Riyadh")
 
@@ -422,6 +422,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 "survival_rounds": survival_rounds,
                 "created_at": datetime.now(riyadh).isoformat()
             }).execute()
+            check_player_achievements_fn(str(player["id"]))
             return jsonify({"success": True, "result": result.data[0] if result.data else None})
         except Exception:
             return db_error("saving bot game result")
