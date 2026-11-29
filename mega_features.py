@@ -3,7 +3,7 @@
 These routes use the existing Flask server-side Supabase client. The companion
 SQL migration creates the tables. No public/anonymous write endpoints are added.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from flask import Blueprint, jsonify, request
 
@@ -283,7 +283,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                     last_date = profile.get("last_puzzle_date")
                     if str(last_date or "") == today:
                         current_streak = int(profile.get("puzzle_current_streak", 0) or 0)
-                    elif str(last_date or "") == (datetime.now(riyadh).date().fromordinal(datetime.now(riyadh).date().toordinal()-1).isoformat()):
+                    elif str(last_date or "") == (datetime.now(riyadh).date() - timedelta(days=1)).isoformat():
                         current_streak = int(profile.get("puzzle_current_streak", 0) or 0) + 1
                     else:
                         current_streak = 1
