@@ -635,8 +635,11 @@ header{padding:12px}.container{width:96%;margin:14px auto}
 <section id="friendChallengeScreen" class="screen">
     <div class="panel">
         <h2>Friend Challenges</h2>
-        <p>Challenge a friend from the normal starting position using a private lobby. To challenge from a custom position, save the position as a custom game first; custom-position invitations are not yet connected.</p>
-        <button class="primary" onclick="showScreen('onlineScreen')">Open Online Games</button>
+        <p>Create a private lobby from the standard starting position, or edit a custom position and challenge a friend from there. Share the generated six-character code with your friend.</p>
+        <button class="primary" onclick="showScreen('onlineSetupScreen')">Create a normal private lobby</button>
+        <button class="secondary" onclick="showScreen('dailyScreen')">Edit a custom starting position</button>
+        <button class="primary" onclick="createPrivateLobby(true)">Create lobby from edited position</button>
+        <p id="friendChallengeStatus" aria-live="polite"></p>
         <button class="secondary" onclick="showScreen('megaHubScreen')">Back</button>
     </div>
 </section>
@@ -1919,15 +1922,24 @@ async function cancelQueue(){
     document.getElementById("queueStatus").textContent="Search cancelled.";
     document.getElementById("cancelQueueButton").classList.add("hidden");
 }
-function createPrivateLobby(){
+function createPrivateLobby(useCustomPosition=false){
     if(!requireLogin())return;
+    if(useCustomPosition&&(!Array.isArray(challengeEditorBoard)||challengeEditorBoard.length!==8)){
+        showMessage("friendChallengeStatus","Open the position editor first, then create the challenge.",true);return;
+    }
     gameMode="online";gameUnlimited=false;isTournamentGame=false;
-    socket.emit("create_private_lobby",{
+    const payload={
         seconds:Number(document.getElementById("privateSeconds").value),
         increment:Number(document.getElementById("privateIncrement").value),
-        rated:document.getElementById("privateRated").value==="true"
-    });
-    document.getElementById("privateStatus").textContent="Creating lobby...";
+        rated:useCustomPosition?false:document.getElementById("privateRated").value==="true"
+    };
+    if(useCustomPosition){
+        payload.starting_position=challengeEditorBoard.map(row=>row.slice());
+        payload.side_to_move=document.getElementById("challengeSide").value;
+        payload.castling_rights={white_kingside:false,white_queenside:false,black_kingside:false,black_queenside:false};
+    }
+    socket.emit("create_private_lobby",payload);
+    document.getElementById(useCustomPosition?"friendChallengeStatus":"privateStatus").textContent="Creating lobby...";
 }
 function joinPrivateLobby(){
     if(!requireLogin())return;
