@@ -264,6 +264,12 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <div id="megaSurvivalLeaderboard"><p>Loading records...</p></div>
     </div>
     <div class="panel">
+        <h2>Competitive Leaderboards</h2>
+        <label>Leaderboard period</label>
+        <select id="megaLeaderboardPeriod" onchange="loadMegaPeriodLeaderboard()"><option value="daily">Today</option><option value="weekly">This week</option><option value="alltime" selected>All-time</option></select>
+        <div id="megaPeriodLeaderboard"><p>Loading leaderboard...</p></div>
+    </div>
+    <div class="panel">
         <h2>Detailed Player Statistics</h2>
         <div class="stat-grid">
             <div class="stat-card">Games<strong id="megaStatGames">0</strong></div>
@@ -2907,7 +2913,7 @@ async function loadMegaHub(){
             <div class="match-card"><strong>${escapeHTML(p.title||"Normal Chess Puzzle")}</strong>
             <p>${escapeHTML(p.description||"")}</p><small>${Math.ceil(Number(p.solution_plies)/2)} move(s) · Difficulty ${p.difficulty}</small></div>
         `).join("")||"<p>No normal chess puzzles have been published yet.</p>";
-        await Promise.all([loadMegaCustomGames(),loadMegaCollections(),loadMegaSurvivalLeaderboard()]);
+        await Promise.all([loadMegaCustomGames(),loadMegaCollections(),loadMegaSurvivalLeaderboard(),loadMegaPeriodLeaderboard()]);
         await loadMegaProfileStats();
     }catch(error){document.getElementById("megaPuzzleStatus").textContent=error.message}
 }
@@ -3031,6 +3037,19 @@ async function loadMegaProfileStats(){
     }catch(error){
         document.getElementById("megaStatFavourite").textContent=error.message;
     }
+}
+async function loadMegaPeriodLeaderboard(){
+    const target=document.getElementById("megaPeriodLeaderboard");
+    if(!target)return;
+    target.textContent="Loading leaderboard...";
+    try{
+        const period=document.getElementById("megaLeaderboardPeriod").value;
+        const data=await api("/api/mega/leaderboard?period="+encodeURIComponent(period));
+        target.innerHTML=(data.leaderboard||[]).map((row,index)=>`
+            <div class="match-card"><strong>${index+1}. ${escapeHTML(row.username)}</strong>
+            <p>${row.wins} wins · ${row.games} games · Rating ${row.rating||0}</p></div>
+        `).join("")||"<p>No leaderboard results for this period yet.</p>";
+    }catch(error){target.textContent=error.message}
 }
 async function loadMegaSurvivalLeaderboard(){
     try{
