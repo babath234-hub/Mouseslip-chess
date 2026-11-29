@@ -6,6 +6,7 @@ SQL migration creates the tables. No public/anonymous write endpoints are added.
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from flask import Blueprint, jsonify, request
+import chess
 
 
 def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves_fn, apply_move_fn, update_castling_rights_fn, piece_color_fn, check_player_achievements_fn):
@@ -18,7 +19,6 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
 
     def db_error(action):
         import logging
-import chess
         logging.exception("Mega-update database error: %s", action)
         return jsonify({"error": "Database error. Check the Render logs."}), 500
 
