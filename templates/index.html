@@ -465,6 +465,7 @@ header{padding:12px;justify-content:center}
         <h2 id="publicProfileTitle">Player Profile</h2>
         <div id="publicProfileDetails">Loading profile...</div>
         <div id="publicProfileStats" class="stat-grid"></div>
+        <h3>Player Titles</h3><div id="publicProfileTitles" class="button-grid"></div>
         <h3>Achievements</h3><div id="publicProfileAchievements" class="button-grid"></div>
         <h3>Recent Games</h3><div id="publicProfileHistory"></div>
     </div>
@@ -474,6 +475,8 @@ header{padding:12px;justify-content:center}
     <div class="panel"><h2>Player Profile</h2><div id="profileDetails"><p>Loading profile...</p></div><p id="profileDailyStreak"></p></div>
     <div class="panel"><h2>Statistics</h2><div id="profileStats" class="stat-grid"></div></div>
     <div class="panel">
+        <h2>Player Titles</h2>
+        <div id="profileTitles" class="button-grid"></div>
         <h2>Achievements</h2>
         <div id="profileAchievements" class="button-grid"></div>
         <h2>Killer Awards</h2>
@@ -1076,6 +1079,8 @@ async function viewPublicProfile(username){
         document.getElementById("publicProfileStats").innerHTML=fields.map(([label,value])=>`
             <div class="stat-card">${escapeHTML(label)}<strong>${escapeHTML(value)}</strong></div>
         `).join("");
+        const titleNames=(data.achievements||[]).map(item=>item.name||item.achievement_name).filter(Boolean);
+        document.getElementById("publicProfileTitles").innerHTML=titleNames.map(name=>`<div class="badge-card"><strong>${escapeHTML(name)}</strong></div>`).join("")||"<p>No titles unlocked yet.</p>";
         document.getElementById("publicProfileAchievements").innerHTML=(data.achievements||[]).map(item=>`
             <div class="badge-card"><strong>${escapeHTML(item.name||item.achievement_name||"Achievement")}</strong></div>
         `).join("")||"<p>No achievements yet.</p>";
@@ -2411,6 +2416,9 @@ async function loadMyProfile(){
         `).join("");
 
         const achievements=data.achievements||[];
+        document.getElementById("profileTitles").innerHTML=achievements.map(item=>`
+            <div class="badge-card"><strong>${escapeHTML(item.name||item.achievement_name||"Title")}</strong></div>
+        `).join("")||"<p>No titles unlocked yet.</p>";
         document.getElementById("profileAchievements").innerHTML=achievements.map(item=>`
             <div class="badge-card"><div class="badge-icon">🏅</div>
             <strong>${escapeHTML(item.name||item.achievement_name||"Achievement")}</strong></div>
