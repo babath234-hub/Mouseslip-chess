@@ -841,16 +841,23 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             match_id = str(data.get("match_id", "")).strip()[:120]
             if not match_id:
                 return jsonify({"error": "A game ID is required."}), 400
-            owned = supabase.table("mouseslip_game_collections").select("id").eq(
+            owned = supabase.table("mouseslip_game_collections").select("id,visibility").eq(
                 "id", collection_id
             ).eq("player_id", str(player["id"])).limit(1).execute()
             if not owned.data:
                 return jsonify({"error": "Collection not found."}), 404
-            match = supabase.table("match_history").select("match_id").eq(
-                "match_id", match_id
-            ).limit(1).execute()
+            match = supabase.table("match_history").select(
+                "match_id,is_private,white_player,black_player"
+            ).eq("match_id", match_id).limit(1).execute()
             if not match.data:
                 return jsonify({"error": "Game not found."}), 404
+            game = match.data[0]
+            if game.get("is_private") and owned.data[0].get("visibility") == "public":
+                return jsonify({"error": "Private games cannot be added to public collections."}), 403
+            if game.get("is_private") and str(player["id"]) not in (
+                str(game.get("white_player")), str(game.get("black_player"))
+            ):
+                return jsonify({"error": "Private game not found."}), 404
             supabase.table("mouseslip_collection_games").upsert({
                 "collection_id": collection_id, "match_id": match_id
             }, on_conflict="collection_id,match_id").execute()
@@ -878,9 +885,12 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             ids = [row["match_id"] for row in (links.data or [])]
             games = []
             if ids:
-                result = supabase.table("match_history").select(
-                    "match_id,white_player,black_player,winner_id,created_at,reason"
-                ).in_("match_id", ids).execute()
+                game_query = supabase.table("match_history").select(
+                    "match_id,white_player,black_player,winner_id,created_at,reason,is_private"
+                ).in_("match_id", ids)
+                if item["visibility"] == "public":
+                    game_query = game_query.eq("is_private", False)
+                result = game_query.execute()
                 games = result.data or []
             return jsonify({"collection": item, "games": games})
         except Exception:
