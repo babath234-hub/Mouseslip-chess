@@ -242,6 +242,9 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <button class="primary" onclick="createMegaCollection()">Create collection</button>
         <div id="megaCollectionMessage"></div>
         <div id="megaCollections"><p>Your collections will appear here.</p></div>
+        <h3>Public Game Collections</h3>
+        <div id="megaPublicCollections"><p>Loading public collections...</p></div>
+        <div id="megaCollectionGames"></div>
         <label>Add a completed game by its replay ID</label><input id="megaCollectionMatchId" placeholder="Replay ID">
         <label>Collection ID</label><input id="megaCollectionId" placeholder="Collection ID">
         <button class="secondary" onclick="addMegaCollectionGame()">Add game to collection</button>
@@ -2898,9 +2901,27 @@ async function loadMegaCollections(){
         const data=await api("/api/mega/collections");
         document.getElementById("megaCollections").innerHTML=(data.collections||[]).map(c=>`
             <div class="match-card"><strong>${escapeHTML(c.title)}</strong>
-            <p>${escapeHTML(c.description||"")}</p><small>Collection ID: ${escapeHTML(c.id)}</small></div>
+            <p>${escapeHTML(c.description||"")}</p><small>Collection ID: ${escapeHTML(c.id)}</small>
+            <button class="secondary" onclick="showMegaCollectionGames('${escapeHTML(c.id)}')">View games</button></div>
         `).join("")||"<p>No collections yet.</p>";
+        document.getElementById("megaPublicCollections").innerHTML=(data.public_collections||[]).map(c=>`
+            <div class="match-card"><strong>${escapeHTML(c.title)}</strong>
+            <p>${escapeHTML(c.description||"")}</p><small>By ${escapeHTML(c.creator||"Player")}</small>
+            <button class="secondary" onclick="showMegaCollectionGames('${escapeHTML(c.id)}')">View games</button></div>
+        `).join("")||"<p>No public collections yet.</p>";
     }catch(error){document.getElementById("megaCollections").textContent=error.message}
+}
+async function showMegaCollectionGames(collectionId){
+    const target=document.getElementById("megaCollectionGames");
+    target.textContent="Loading collection...";
+    try{
+        const data=await api("/api/mega/collections/"+encodeURIComponent(collectionId)+"/games");
+        target.innerHTML="<h3>"+escapeHTML(data.collection.title)+"</h3>"+((data.games||[]).map(g=>`
+            <div class="match-card"><strong>${escapeHTML(g.white_player||"White")} vs ${escapeHTML(g.black_player||"Black")}</strong>
+            <p>${escapeHTML(g.reason||"Completed game")}</p>
+            <button class="secondary" onclick="viewReplay('${escapeHTML(g.match_id)}')">Open replay</button></div>
+        `).join("")||"<p>This collection has no games yet.</p>");
+    }catch(error){target.textContent=error.message}
 }
 async function createMegaCollection(){
     if(!requireLogin())return;
