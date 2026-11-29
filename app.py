@@ -2007,6 +2007,12 @@ def make_move(
     elif end != intended_end:
         raise ValueError("There is no eligible mouseslip for that move.")
 
+    # Save the position that would have resulted from the exact intended
+    # destination. Analysis can compare this with the actual slipped position.
+    intended_fen_board, _, _ = apply_move(
+        board, start, intended_end, promotion, room.get("en_passant")
+    )
+
     nr, nc = end
 
     # Store the random seed with the move so the promotion decision can
@@ -2107,7 +2113,8 @@ def make_move(
             if piece.lower() == "p" and nr in (0, 7)
             else None
         ),
-        "fen_board": new_board
+        "fen_board": new_board,
+        "intended_fen_board": intended_fen_board
     }
 
     room["moves"].append(move)
