@@ -315,14 +315,20 @@ def get_player_profile_data(player_id):
         .execute()
     )
     row = result.data[0] if result.data else {}
+    last_value = row.get("last_game_date")
+    last_day = date.fromisoformat(str(last_value)[:10]) if last_value else None
+    today = datetime.now(RIYADH).date()
+    current_streak = int(row.get("current_daily_streak", 0) or 0)
+    if last_day and last_day < today - timedelta(days=1):
+        current_streak = 0
     return {
         "avatar": {
             "type": row.get("avatar_type") or "preset",
             "value": row.get("avatar_value") or "pawn"
         },
-        "daily_streak": int(row.get("current_daily_streak", 0) or 0),
+        "daily_streak": current_streak,
         "longest_daily_streak": int(row.get("longest_daily_streak", 0) or 0),
-        "last_game_date": row.get("last_game_date")
+        "last_game_date": last_value
     }
 
 
@@ -832,6 +838,18 @@ def search_players():
         return database_error("searching players")
 
 
+@app.route("/api/player/daily-activity", methods=["POST"])
+def record_daily_activity():
+    try:
+        player, error = require_player()
+        if error:
+            return error
+        record_daily_game(player["id"])
+        return jsonify({"success": True, **get_player_profile_data(player["id"])})
+    except Exception:
+        return database_error("recording daily game activity")
+
+
 @app.route("/api/player/avatar", methods=["POST"])
 def update_player_avatar():
     try:
@@ -986,8 +1004,19 @@ def get_match_details(match_id):
                 "error": "Game not found."
             }), 404
 
+        game = result.data[0]
+        if game.get("is_private"):
+            viewer = current_player()
+            viewer_id = str(viewer["id"]) if viewer else ""
+            participants = {
+                str(game.get("white_player") or ""),
+                str(game.get("black_player") or "")
+            }
+            if viewer_id not in participants:
+                return jsonify({"error": "This private game can only be reviewed by its players."}), 403
+
         return jsonify({
-            "game": result.data[0]
+            "game": game
         })
 
     except Exception:
