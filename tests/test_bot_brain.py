@@ -73,6 +73,40 @@ for item in ui_requirements:
 
 print("Detailed intended, eligible and excluded destination explanations verified.")
 
+# The four follow-up feature areas must remain present in the branch:
+# piece/board themes, Academy interactive rules, local explanations and
+# detailed eligible/excluded destination history.
+feature_requirements = [
+    'function neoPieceSvg(piece)',
+    'function applyBoardTheme()',
+    'value="marble"',
+    'value="modern"',
+    'value="mono"',
+    'id="academyScreen"',
+    'function checkAcademyExample(kind,answer)',
+    'function checkAcademyAdvancedExample(kind,answer)',
+    'academyPawnAnswer',
+    'academyCaptureAnswer',
+    'academyCastlingAnswer',
+    'academyPromotionAnswer',
+    'academyWinningAnswer',
+    'academyProbabilityAnswer',
+    'Every legal destination considered:',
+    'destination_eligibility:destinationEligibility',
+]
+for item in feature_requirements:
+    if item not in html:
+        raise SystemExit("Follow-up feature is missing: " + item)
+
+move_history_start = html.index("function renderMoveList()")
+move_history_end = html.index("function addChatMessage(", move_history_start)
+move_history = html[move_history_start:move_history_end]
+for item in ['Eligible alternatives:', 'Every legal destination considered:', 'Excluded', 'Intended']:
+    if item not in move_history:
+        raise SystemExit("Move history does not display eligibility detail: " + item)
+
+print("Board/piece themes, Academy lessons, local explanations and detailed move history verified.")
+
 
 # Academy rule checks must cover the variant's special movement and win rules.
 academy_requirements = [
