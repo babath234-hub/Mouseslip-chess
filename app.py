@@ -2082,6 +2082,17 @@ def make_move(
     destination_eligibility = []
     for destination in all_destinations:
         destination_name = square_name(destination[0], destination[1])
+        destination_row, destination_col = destination
+        is_en_passant_destination = (
+            piece.lower() == "p"
+            and tuple(room.get("en_passant") or ()) == destination
+            and c != destination_col
+            and board[destination_row][destination_col] == "."
+        )
+        is_capture_destination = (
+            board[destination_row][destination_col] != "."
+            or is_en_passant_destination
+        )
         if destination == intended_end:
             status = "intended"
             reason = "This was the destination you intended; it is not counted as an alternative."
@@ -2103,10 +2114,13 @@ def make_move(
                 "square": destination_name,
                 "reason": reason
             })
+        if is_capture_destination:
+            reason += " This destination is also a legal capture."
         destination_eligibility.append({
             "square": destination_name,
             "status": status,
-            "reason": reason
+            "reason": reason,
+            "capture": is_capture_destination
         })
 
     # The server determines whether the move slipped.
