@@ -621,6 +621,32 @@ header{padding:12px;justify-content:center}
             <button class="secondary" onclick="checkAcademyExample('knight',false)">Yes</button>
             <button class="secondary" onclick="checkAcademyExample('knight',true)">No</button>
             <p id="academyKnightAnswer" aria-live="polite"></p>
+            <hr>
+            <h4>More rule checks</h4>
+            <p><strong>Pawn movement:</strong> A pawn on e2 intends e4. If e3 is empty, can it slip to e3?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('pawn',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('pawn',false)">No</button>
+            <p id="academyPawnAnswer" aria-live="polite"></p>
+            <p><strong>Captures:</strong> A pawn on e4 intends to capture on d5. If e5 is empty and legal, can it be an eligible nearby destination?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('capture',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('capture',false)">No</button>
+            <p id="academyCaptureAnswer" aria-live="polite"></p>
+            <p><strong>Castling:</strong> Can a king castle after it has already moved?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('castling',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('castling',false)">No</button>
+            <p id="academyCastlingAnswer" aria-live="polite"></p>
+            <p><strong>Promotion:</strong> Can a pawn promote to a knight?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('promotion',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('promotion',false)">No</button>
+            <p id="academyPromotionAnswer" aria-live="polite"></p>
+            <p><strong>Winning:</strong> Does ordinary checkmate end a Mouseslip Chess game?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('winning',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('winning',false)">No</button>
+            <p id="academyWinningAnswer" aria-live="polite"></p>
+            <p><strong>Probability:</strong> If there are two eligible alternative destinations, does each have a 50% chance?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('probability',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('probability',false)">No</button>
+            <p id="academyProbabilityAnswer" aria-live="polite"></p>
         </div>
         <button class="secondary" onclick="showScreen('homeScreen')">Back to Home</button>
     </div>
@@ -3267,9 +3293,22 @@ async function submitMegaPuzzleMove(start,intended,actual){
 }
 function checkAcademyExample(kind,answer){
     const target=document.getElementById(kind==="rook"?"academyRookAnswer":"academyKnightAnswer");
-    const correct=kind==="rook"?answer===true:answer===true;
+    const correct=answer===true;
     if(kind==="rook")target.textContent=correct?"Correct. d5 is on the rook's file and one square from the intended d6 destination.":"Not quite. d5 is a legal rook destination and is next to d6.";
     else target.textContent=correct?"Correct. A knight cannot slip behind the intended rank direction.":"Not quite. d2 moves in the opposite rank direction, so it is excluded.";
+}
+function checkAcademyAdvancedExample(kind,answer){
+    const examples={
+        pawn:{correct:true,yes:"Correct. e3 is a legal one-square pawn advance and is next to the intended e4 destination.",no:"Not quite. A legal one-square advance to e3 is eligible when e4 is intended and e3 is clear."},
+        capture:{correct:true,yes:"Correct. Captures can slip too; e5 is a legal nearby pawn move if the square is clear.",no:"Not quite. The alternative does not have to capture. It must be legal and close to the intended destination."},
+        castling:{correct:false,yes:"Not quite. Once the king has moved, its castling rights are lost.",no:"Correct. A king that has moved cannot castle later."},
+        promotion:{correct:true,yes:"Correct. Promotion choices include queen, rook, bishop and knight.",no:"Not quite. Knight is one of the four standard promotion choices."},
+        winning:{correct:false,yes:"Not quite. Checkmate is not the win condition in this variant; capture the king.",no:"Correct. The game is won by capturing the opposing king."},
+        probability:{correct:true,yes:"Correct. The two eligible alternatives are equally likely, so each has a 50% chance.",no:"Not quite. With two equally likely eligible alternatives, each has a 50% chance."}
+    };
+    const example=examples[kind],target=document.getElementById("academy"+kind[0].toUpperCase()+kind.slice(1)+"Answer");
+    if(!example||!target)return;
+    target.textContent=Boolean(answer)===example.correct?example.yes:example.no;
 }
 // SURVIVAL, TRAINING AND OPENING PRACTICE
 let survivalRound=0;
