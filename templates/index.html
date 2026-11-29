@@ -483,6 +483,7 @@ header{padding:12px;justify-content:center}
         <div id="killerAwards" class="button-grid"></div>
     </div>
     <div class="panel"><h2>Match History</h2><div id="profileHistory"></div></div>
+    <div class="panel"><h2>Bot Game History</h2><div id="profileBotHistory"></div></div>
     <div class="panel">
         <h2>Customise Your Game</h2>
         <label>Board theme</label>
@@ -747,6 +748,7 @@ let replayStates=[],replayMoves=[],replayIndex=0,replayMatchId=null,replayStarti
 let challengeEditorBoard=null,currentDailyChallenge=null;
 let gameStartTime=0,analysisArrows=[];
 let boardArrows=[],arrowStart=null,lastIntendedMove=null,lastGameResultText="";
+let currentGameStartingPosition=null,currentGameStartingSide="white";
 let gameSoundsEnabled=false,audioContext=null;
 let hallSongMuted=false;
 
@@ -1122,6 +1124,7 @@ function startBotGame(forSurvival=false){
     botIncrement=Number(document.getElementById("botIncrement").value);
     if(botColor==="random")botColor=Math.random()<.5?"white":"black";
     myColor=botColor;board=customStartingPosition?customStartingPosition.map(row=>row.slice()):initialBoard();currentTurn=customStartingSide||"white";gameOver=false;
+    currentGameStartingPosition=copyBoard(board);currentGameStartingSide=currentTurn;
     const usingCustomPosition=!!customStartingPosition;customStartingPosition=null;customStartingSide="white";
     selectedSquare=null;legalSquares=[];lastMove=null;gameMoves=[];renderMoveList();
     localEnPassant=null;localCastlingRights=usingCustomPosition?{whiteKing:false,whiteQueen:false,blackKing:false,blackQueen:false}:{whiteKing:true,whiteQueen:true,blackKing:true,blackQueen:true};
@@ -1206,7 +1209,7 @@ function applyLocalMove(start,end,promotion="q"){
     const [r,c]=start,[nr,nc]=end,piece=board[r][c];
     if(!piece||piece===".")return;
     const type=piece.toLowerCase(),color=colorOf(piece);
-    let captured=board[nr][nc];
+    let captured=board[nr][nc],promotedTo=null;
     const oldEnPassant=localEnPassant;
     localEnPassant=null;
     board[r][c]=".";
@@ -1233,7 +1236,7 @@ function applyLocalMove(start,end,promotion="q"){
     if(nr===0&&nc===0)localCastlingRights.blackQueen=false;
     if(nr===0&&nc===7)localCastlingRights.blackKing=false;
     if(type==="p"&&(nr===0||nr===7)){
-        const chosen=promotion||"q";
+        const chosen=promotion||"q";promotedTo=chosen;
         board[nr][nc]=color==="white"?chosen.toUpperCase():chosen.toLowerCase();
     }else board[nr][nc]=piece;
     lastMove={from:start,to:end};
@@ -1243,7 +1246,8 @@ function applyLocalMove(start,end,promotion="q"){
     const allNames=(slipDetails.all||[]).map(move=>squareName(move[0],move[1]));
     const excludedNames=allNames.filter(square=>square!==intendedSquare&&!eligibleNames.includes(square));
     gameMoves.push({
-        from:squareName(r,c),to:squareName(nr,nc),piece,color,captured,
+        from:squareName(r,c),to:squareName(nr,nc),piece,color,captured,captured_piece:captured,
+        promotion:promotedTo,fen_board:copyBoard(board),
         intended_to:intendedSquare,slipped:intendedSquare!==squareName(nr,nc),
         eligible_destinations:eligibleNames,
         excluded_destinations:excludedNames.map(square=>({square,reason:type==="n"?"Knight exception: behind or different rank direction.":"Not adjacent to the intended destination."})),
@@ -1946,7 +1950,7 @@ function endLocalGame(winner,reason){
         api("/api/mega/bot-results",{method:"POST",body:JSON.stringify({
             game_mode:gameMode,bot_difficulty:Number(botDifficulty)||1,
             player_color:myColor,won:winner===myColor,
-            moves:gameMoves,
+            moves:gameMoves,starting_position:currentGameStartingPosition,starting_side:currentGameStartingSide,
             survival_rounds:gameMode==="survival"?Math.max(0,survivalRound-1):0
         })}).catch(error=>console.warn("Could not save bot game statistics:",error.message));
     }
@@ -2542,12 +2546,71 @@ async function loadMyProfile(){
                 ${match.match_id?`<button class="secondary" onclick="viewReplay('${escapeHTML(match.match_id)}')">View Replay</button>`:""}
             </div>
         `).join("")||"<p>No completed games yet.</p>";
+        const botHistory=megaStats.bot_recent_games||[];
+        const botHistoryElement=document.getElementById("profileBotHistory");
+        botHistoryElement.innerHTML="";
+        if(!botHistory.length)botHistoryElement.textContent="No bot games saved yet.";
+        botHistory.forEach(game=>{
+            const card=document.createElement("div");card.className="match-card";
+            const title=document.createElement("strong");title.textContent=(game.game_mode||"Bot")+" game";card.appendChild(title);
+            const detail=document.createElement("p");detail.textContent=(game.won?"Won":"Lost")+" · Difficulty "+(Number(game.bot_difficulty)||1)+" · Mouseslips: "+(Number(game.mouseslips)||0);card.appendChild(detail);
+            const date=document.createElement("small");date.textContent=game.created_at||"";card.appendChild(date);
+            const button=document.createElement("button");button.className="secondary";button.textContent="View Replay";button.onclick=()=>viewReplay("bot-"+game.id);card.appendChild(button);
+            botHistoryElement.appendChild(card);
+        });
 
     }catch(error){details.textContent=error.message}
 }
 
 // GAME REPLAYS
+async function viewBotReplay(resultId){
+    try{
+        const data=await api("/api/mega/bot-results/"+encodeURIComponent(resultId));
+        const game=data.game||{};
+        replayMatchId="bot-"+resultId;
+        document.getElementById("replayShareStatus").textContent="";
+        document.getElementById("analysisPanel").classList.add("hidden");
+        document.getElementById("analysisResults").innerHTML="";
+        replayMoves=Array.isArray(game.moves)?game.moves:[];
+        if(typeof game.moves==="string"){
+            try{replayMoves=JSON.parse(game.moves)}catch(_){replayMoves=[]}
+        }
+        replayStartingSide=game.starting_side==="black"?"black":"white";
+        let starting=game.starting_position;
+        if(typeof starting==="string"){
+            try{starting=JSON.parse(starting)}catch(_){starting=null}
+        }
+        replayStates=[Array.isArray(starting)&&starting.length===8?starting.map(row=>row.slice()):initialBoard()];
+        for(const move of replayMoves){
+            if(Array.isArray(move.fen_board)&&move.fen_board.length===8){
+                replayStates.push(move.fen_board.map(row=>row.slice()));
+                continue;
+            }
+            const previous=replayStates[replayStates.length-1].map(row=>row.slice());
+            const from=parseSquare(move.from),to=parseSquare(move.to);
+            if(from&&to){
+                const piece=previous[from[0]][from[1]];
+                previous[from[0]][from[1]]=".";
+                if(piece.toLowerCase()==="p"&&from[1]!==to[1]&&previous[to[0]][to[1]]==="."&&move.captured_piece&&move.captured_piece!=="."){
+                    previous[from[0]][to[1]]=".";
+                }
+                if(piece.toLowerCase()==="k"&&Math.abs(to[1]-from[1])===2){
+                    if(to[1]===6){previous[from[0]][5]=previous[from[0]][7];previous[from[0]][7]="."}
+                    else{previous[from[0]][3]=previous[from[0]][0];previous[from[0]][0]="."}
+                }
+                if(move.promotion&&piece.toLowerCase()==="p"){
+                    previous[to[0]][to[1]]=colorOf(piece)==="white"?String(move.promotion).toUpperCase():String(move.promotion).toLowerCase();
+                }else previous[to[0]][to[1]]=piece;
+            }
+            replayStates.push(previous);
+        }
+        replayIndex=0;
+        document.getElementById("replayTitle").textContent="Bot Game Replay";
+        showScreen("replayScreen");renderReplay();
+    }catch(error){alert("Could not load bot replay: "+error.message)}
+}
 async function viewReplay(matchId){
+    if(String(matchId).startsWith("bot-"))return viewBotReplay(String(matchId).slice(4));
     try{
         const data=await api("/api/match/"+encodeURIComponent(matchId));
         const game=data.game||{};
@@ -2907,7 +2970,7 @@ function startDailyChallengeGame(){
     myColor=currentDailyChallenge.side_to_move||"white";
     botColor=myColor==="white"?"black":"white";
     board=currentDailyChallenge.position.map(row=>row.slice());
-    currentTurn=myColor;gameOver=false;selectedSquare=null;legalSquares=[];lastMove=null;gameMoves=[];renderMoveList();
+    currentTurn=myColor;gameOver=false;currentGameStartingPosition=copyBoard(board);currentGameStartingSide=currentTurn;selectedSquare=null;legalSquares=[];lastMove=null;gameMoves=[];renderMoveList();
     localEnPassant=null;
     const puzzleRights=puzzle.castling_rights||{};
     localCastlingRights={
