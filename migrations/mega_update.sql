@@ -150,3 +150,8 @@ grant usage on schema public to service_role;
 
 -- Fix the previously diagnosed profile-table permission error without disabling RLS.
 grant select, insert, update, delete on table public.player_profiles to service_role;
+
+
+-- Persist a site background choice alongside existing board and piece themes.
+alter table public.player_customizations
+    add column if not exists background_theme text not null default 'midnight';
