@@ -1301,14 +1301,15 @@ function handleSquareClick(r,c){
         return;
     }
     const movingColor=currentTurn;
+    const movingPiece=board[start[0]][start[1]];
     lastIntendedMove=null;
-    const promotion=board[start[0]][start[1]].toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)?slipPromotion(requestedPromotion()):"q";
+    const promotion=movingPiece.toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)?slipPromotion(requestedPromotion()):"q";
     const captured=applyLocalMove(start,slipped,promotion);
     playMoveSounds({
         slipped:slipped[0]!==intended[0]||slipped[1]!==intended[1],
         captured:!!(captured&&captured!=="."),
-        is_castle:board[start[0]][start[1]].toLowerCase()==="k"&&Math.abs(slipped[1]-start[1])===2,
-        promotion:board[start[0]][start[1]].toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)
+        is_castle:movingPiece.toLowerCase()==="k"&&Math.abs(slipped[1]-start[1])===2,
+        promotion:movingPiece.toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)
     });
     currentTurn=movingColor==="white"?"black":"white";
     if(movingColor===myColor&&botIncrement){
