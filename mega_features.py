@@ -555,8 +555,8 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
     def mega_leaderboard():
         try:
             period = str(request.args.get("period", "alltime"))
-            if period not in ("daily", "weekly", "alltime"):
-                return jsonify({"error": "Choose daily, weekly or alltime."}), 400
+            if period not in ("daily", "weekly", "season", "alltime"):
+                return jsonify({"error": "Choose daily, weekly, season or alltime."}), 400
             if period == "alltime":
                 stats = supabase.table("player_stats").select(
                     "player_id,wins,games_played,longest_win_streak"
@@ -593,6 +593,9 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 start = now.replace(hour=0, minute=0, second=0, microsecond=0)
                 if period == "weekly":
                     start = start.replace(hour=0) - __import__("datetime").timedelta(days=start.weekday())
+                elif period == "season":
+                    # Seasons follow calendar months in Saudi Arabia.
+                    start = start.replace(day=1)
                 games = supabase.table("match_history").select(
                     "white_player,black_player,winner_id,created_at"
                 ).gte("created_at", start.isoformat()).order(
