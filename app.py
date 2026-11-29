@@ -4406,7 +4406,10 @@ def health():
 
 # Register additive routes from the mega-update module after the existing helpers exist.
 from mega_features import create_mega_blueprint
-app.register_blueprint(create_mega_blueprint(supabase, require_player, current_player))
+app.register_blueprint(create_mega_blueprint(
+    supabase, require_player, current_player,
+    pseudo_moves, apply_move, update_castling_rights, piece_color
+))
 
 
 if __name__ == "__main__":
