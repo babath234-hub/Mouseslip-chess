@@ -239,6 +239,19 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <p>Survival mode is part of the full mega-update. The records table will appear once completed runs are being recorded by verified games.</p>
         <div id="megaSurvivalLeaderboard"><p>Loading records...</p></div>
     </div>
+    <div class="panel">
+        <h2>Detailed Player Statistics</h2>
+        <div class="stat-grid">
+            <div class="stat-card">Games<strong id="megaStatGames">0</strong></div>
+            <div class="stat-card">Wins<strong id="megaStatWins">0</strong></div>
+            <div class="stat-card">Win rate<strong id="megaStatWinRate">0%</strong></div>
+            <div class="stat-card">Mouseslips<strong id="megaStatSlips">0</strong></div>
+        </div>
+        <p id="megaStatFavourite">Favourite piece: —</p>
+        <h3>Most common slip destinations</h3><div id="megaStatSlipSquares"></div>
+        <h3>Most successful opening moves</h3><div id="megaStatOpenings"></div>
+        <h3>Personal best games</h3><div id="megaStatBestGames"></div>
+    </div>
 </section>
 
 <section id="accountScreen" class="screen">
@@ -2635,6 +2648,7 @@ async function loadMegaHub(){
             <p>${escapeHTML(p.description||"")}</p><small>${Math.ceil(Number(p.solution_plies)/2)} move(s) · Difficulty ${p.difficulty}</small></div>
         `).join("")||"<p>No normal chess puzzles have been published yet.</p>";
         await Promise.all([loadMegaCustomGames(),loadMegaCollections(),loadMegaSurvivalLeaderboard()]);
+        await loadMegaProfileStats();
     }catch(error){document.getElementById("megaPuzzleStatus").textContent=error.message}
 }
 async function loadMegaCustomGames(){
@@ -2698,6 +2712,22 @@ async function addMegaCollectionGame(){
         });
         showMessage("megaCollectionMessage","Game added to collection.");
     }catch(error){showMessage("megaCollectionMessage",error.message,true)}
+}
+async function loadMegaProfileStats(){
+    try{
+        const data=await api("/api/mega/profile/stats");
+        document.getElementById("megaStatGames").textContent=data.games_played||0;
+        document.getElementById("megaStatWins").textContent=data.wins||0;
+        document.getElementById("megaStatWinRate").textContent=(data.win_rate||0)+"%";
+        document.getElementById("megaStatSlips").textContent=data.total_mouseslips||0;
+        const names={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
+        document.getElementById("megaStatFavourite").textContent="Favourite piece: "+(names[data.favourite_piece]||"—");
+        document.getElementById("megaStatSlipSquares").innerHTML=(data.common_slip_destinations||[]).map(x=>`<div class="match-card">${escapeHTML(x.square)} — ${x.count}</div>`).join("")||"<p>No recorded slips yet.</p>";
+        document.getElementById("megaStatOpenings").innerHTML=(data.most_successful_opening_moves||[]).map(x=>`<div class="match-card">${escapeHTML(x.move)} — ${x.wins} win(s) from ${x.games} game(s)</div>`).join("")||"<p>No opening data yet.</p>";
+        document.getElementById("megaStatBestGames").innerHTML=(data.personal_best_games||[]).map(x=>`<div class="match-card"><button class="secondary" onclick="viewReplay('${escapeHTML(x.match_id)}')">Open replay</button> — ${x.mouseslips} mouseslip(s)</div>`).join("")||"<p>No winning games recorded yet.</p>";
+    }catch(error){
+        document.getElementById("megaStatFavourite").textContent=error.message;
+    }
 }
 async function loadMegaSurvivalLeaderboard(){
     try{
