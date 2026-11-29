@@ -2196,6 +2196,8 @@ def new_room(
         "white_id": white_id,
         "black_id": black_id,
         "board": copy_board(starting_position) if starting_position is not None else initial_board(),
+        "starting_position": copy_board(starting_position) if starting_position is not None else initial_board(),
+        "starting_side": starting_side,
         "rights": dict(starting_rights) if starting_rights is not None else ({
             "white_kingside": True,
             "white_queenside": True,
@@ -2520,6 +2522,10 @@ def finish_room(code, winner, reason):
                     "p_moves": room["moves"]
                 }
             ).execute()
+            supabase.table("match_history").update({
+                "starting_position": room.get("starting_position") or initial_board(),
+                "starting_side": room.get("starting_side", "white")
+            }).eq("match_id", match_id).execute()
 
         except Exception:
             app.logger.exception(
@@ -2551,6 +2557,8 @@ def finish_room(code, winner, reason):
                         "reason": reason,
                         "rated": bool(room.get("rated")),
                         "moves": room.get("moves", []),
+                        "starting_position": room.get("starting_position") or initial_board(),
+                        "starting_side": room.get("starting_side", "white"),
                         "is_private": True,
                         "created_at": utc_now()
                     }).execute()
