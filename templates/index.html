@@ -1363,7 +1363,7 @@ async function handleSquareClick(r,c){
     clearBoardArrows();
     if(moveAnimationPending||gameOver||gameMode==="spectator")return;
     const piece=board[r][c];
-    if((gameMode==="online"||gameMode==="bot"||gameMode==="dailyChallenge"||gameMode==="survival")&&currentTurn!==myColor)return;
+    if((gameMode==="online"||gameMode==="bot"||gameMode==="dailyChallenge"||gameMode==="survival"||gameMode==="puzzle")&&currentTurn!==myColor)return;
     if(!selectedSquare){
         if(piece!=="."&&colorOf(piece)===currentTurn){
             selectedSquare=[r,c];legalSquares=getLegalMoves(r,c);renderBoard();
@@ -1394,6 +1394,11 @@ async function handleSquareClick(r,c){
     selectedSquare=null;legalSquares=[];
     window.lastIntendedSquare=squareName(intended[0],intended[1]);
     window.lastSlipDetails={eligible,all:allDestinations};
+    if(gameMode==="puzzle"){
+        await submitMegaPuzzleMove(start,intended,slipped);
+        window.lastIntendedSquare=null;window.lastSlipDetails=null;
+        return;
+    }
     if(gameMode==="online"){
         const promotion=board[start[0]][start[1]].toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)?requestedPromotion():"q";
         socket.emit("online_move",{
@@ -2860,6 +2865,68 @@ async function replyFeedback(feedbackId){
     }catch(error){alert(error.message)}
 }
 
+function startMegaPuzzle(puzzleId){
+    if(!requireLogin())return;
+    const puzzle=window.megaPuzzleCache?.[puzzleId];
+    if(!puzzle)return;
+    activeMegaPuzzle=puzzle;
+    const run=window.megaPuzzleRun||{};
+    const resume=String(run.current_puzzle_id||"")===String(puzzleId)&&Array.isArray(run.current_position);
+    board=(resume?run.current_position:puzzle.starting_position).map(row=>row.slice());
+    currentTurn=resume?(run.current_side||puzzle.side_to_move):puzzle.side_to_move;
+    myColor=puzzle.side_to_move;
+    activeMegaPuzzleRun=run;
+    gameMode="puzzle";gameUnlimited=true;gameOver=false;selectedSquare=null;legalSquares=[];
+    lastMove=null;gameMoves=[];localEnPassant=null;
+    localCastlingRights={whiteKing:false,whiteQueen:false,blackKing:false,blackQueen:false};
+    document.getElementById("gameTitle").textContent=(puzzle.puzzle_type==="daily_mouseslip"?"Daily Mouseslip Puzzle":"Normal Chess Puzzle")+" — "+puzzle.title;
+    document.getElementById("gameOpponent").textContent="Puzzle · "+Math.ceil(Number(puzzle.solution_plies)/2)+" moves";
+    document.getElementById("gameStatus").textContent="Find the correct intended move. The actual mouseslip must also match.";
+    document.getElementById("gameChatPanel").classList.add("hidden");
+    document.getElementById("restartGameButton").classList.add("hidden");
+    document.getElementById("resignGameButton").classList.add("hidden");
+    document.getElementById("rematchButton").classList.add("hidden");
+    document.getElementById("lastGameResult").classList.add("hidden");
+    showScreen("gameScreen");renderBoard();updateClocks();
+}
+async function submitMegaPuzzleMove(start,intended,actual){
+    if(!activeMegaPuzzle)return;
+    const piece=board[start[0]][start[1]];
+    const promotion=piece.toLowerCase()==="p"&&(actual[0]===0||actual[0]===7)?requestedPromotion():"q";
+    try{
+        const data=await api("/api/mega/puzzles/attempt",{method:"POST",body:JSON.stringify({
+            puzzle_id:activeMegaPuzzle.id,
+            intended_move:{from:squareName(start[0],start[1]),to:squareName(intended[0],intended[1]),promotion},
+            actual_move:{from:squareName(start[0],start[1]),to:squareName(actual[0],actual[1]),promotion},
+            promotion
+        })});
+        document.getElementById("megaPuzzleLives").textContent=data.lives_remaining;
+        if(Array.isArray(data.board))board=data.board.map(row=>row.slice());
+        currentTurn=data.side_to_move||activeMegaPuzzle.side_to_move;
+        selectedSquare=null;legalSquares=[];gameMoves=[];
+        renderBoard();
+        if(data.correct){
+            if(data.puzzle_completed){
+                gameOver=true;
+                document.getElementById("gameStatus").textContent="Puzzle solved! Your remaining lives carry over to the next puzzle.";
+                const banner=document.getElementById("lastGameResult");
+                banner.classList.remove("hidden");banner.textContent="Puzzle completed successfully.";
+                loadMegaHub();
+            }else{
+                document.getElementById("gameStatus").textContent="Correct move and correct mouseslip. Continue the solution.";
+            }
+        }else{
+            document.getElementById("gameStatus").textContent=data.lives_remaining===0
+                ?"No lives remaining. Today's puzzle run is over."
+                :"Incorrect move or mouseslip. You lost 1 life and the puzzle restarted from its original position.";
+            if(data.lives_remaining===0)gameOver=true;
+        }
+    }catch(error){
+        document.getElementById("gameStatus").textContent=error.message;
+    }finally{
+        moveAnimationPending=false;
+    }
+}
 function checkAcademyExample(kind,answer){
     const target=document.getElementById(kind==="rook"?"academyRookAnswer":"academyKnightAnswer");
     const correct=kind==="rook"?answer===true:answer===true;
@@ -2869,6 +2936,8 @@ function checkAcademyExample(kind,answer){
 // SURVIVAL, TRAINING AND OPENING PRACTICE
 let survivalRound=0;
 let survivalActive=false;
+let activeMegaPuzzle=null;
+let activeMegaPuzzleRun=null;
 let customStartingPosition=null;
 let customStartingSide='white';
 const openingLessons={
@@ -2928,6 +2997,7 @@ async function loadMegaHub(){
     try{
         const data=await api("/api/mega/puzzles");
         const run=data.run||{};
+        window.megaPuzzleRun=run;
         document.getElementById("megaPuzzleLives").textContent=run.lives_remaining??10;
         document.getElementById("megaPuzzleCompleted").textContent=run.puzzles_completed??0;
         const daily=(data.puzzles||[]).filter(p=>p.puzzle_type==="daily_mouseslip");
@@ -2936,13 +3006,16 @@ async function loadMegaHub(){
         document.getElementById("megaPuzzleStatus").textContent=run.status==="out_of_lives"
             ?"You have used all 10 lives for today's run. The run's next-step rule has not been set yet."
             :"Your puzzle run is ready. Lives carry over from one solved puzzle to the next.";
+        window.megaPuzzleCache=Object.fromEntries([...daily,...normal].map(p=>[p.id,p]));
         document.getElementById("megaDailyPuzzles").innerHTML=daily.map(p=>`
             <div class="match-card"><strong>${escapeHTML(p.title||"Daily Mouseslip Puzzle")}</strong>
-            <p>${escapeHTML(p.description||"")}</p><small>${Number(p.solution_plies)/2} move(s) · Difficulty ${p.difficulty}</small></div>
+            <p>${escapeHTML(p.description||"")}</p><small>${Math.ceil(Number(p.solution_plies)/2)} move(s) · Difficulty ${p.difficulty}</small>
+            <button class="primary" onclick="startMegaPuzzle('${escapeHTML(p.id)}')">Play puzzle</button></div>
         `).join("")||"<p>No daily Mouseslip puzzles have been published yet.</p>";
         document.getElementById("megaNormalPuzzles").innerHTML=normal.map(p=>`
             <div class="match-card"><strong>${escapeHTML(p.title||"Normal Chess Puzzle")}</strong>
-            <p>${escapeHTML(p.description||"")}</p><small>${Math.ceil(Number(p.solution_plies)/2)} move(s) · Difficulty ${p.difficulty}</small></div>
+            <p>${escapeHTML(p.description||"")}</p><small>${Math.ceil(Number(p.solution_plies)/2)} move(s) · Difficulty ${p.difficulty}</small>
+            <button class="primary" onclick="startMegaPuzzle('${escapeHTML(p.id)}')">Play puzzle</button></div>
         `).join("")||"<p>No normal chess puzzles have been published yet.</p>";
         await Promise.all([loadMegaCustomGames(),loadMegaCollections(),loadMegaSurvivalLeaderboard(),loadMegaPeriodLeaderboard()]);
         await loadMegaProfileStats();
