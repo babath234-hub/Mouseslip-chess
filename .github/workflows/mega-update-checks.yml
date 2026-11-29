@@ -41,4 +41,36 @@ jobs:
           if parser.duplicates:
               raise SystemExit("Duplicate HTML IDs: " + ", ".join(parser.duplicates))
           print(f"HTML parsed; checked {len(parser.ids)} unique IDs.")
+          class ScriptExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.scripts = []
+                  self.active = False
+                  self.current = []
+                  self.external = False
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script":
+                      values = dict(attrs)
+                      self.active = True
+                      self.external = "src" in values
+                      self.current = []
+
+              def handle_data(self, data):
+                  if self.active and not self.external:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.active:
+                      if not self.external:
+                          self.scripts.append("".join(self.current))
+                      self.active = False
+
+          scripts = ScriptExtractor()
+          scripts.feed(Path("templates/index.html").read_text(encoding="utf-8"))
+          if not scripts.scripts:
+              raise SystemExit("No inline JavaScript found.")
+          Path("/tmp/mouseslip-main.js").write_text(scripts.scripts[0], encoding="utf-8")
           PY
+      - name: Check main browser JavaScript syntax
+        run: node --check /tmp/mouseslip-main.js
