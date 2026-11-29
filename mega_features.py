@@ -185,6 +185,32 @@ import chess
                 not isinstance(row, list) or len(row) != 8 for row in board
             ) or any(piece not in allowed for row in board for piece in row):
                 return jsonify({"error": "Starting position must be an 8 by 8 board with valid piece codes."}), 400
+            if sum(piece == "K" for row in board for piece in row) != 1 or sum(
+                piece == "k" for row in board for piece in row
+            ) != 1:
+                return jsonify({"error": "Puzzle positions must contain exactly one king of each colour."}), 400
+            castling_rights = data.get("castling_rights") or {}
+            if not isinstance(castling_rights, dict):
+                return jsonify({"error": "Castling rights must be an object."}), 400
+            if puzzle_type == "normal_chess":
+                test_board = chess.Board(None)
+                for row in range(8):
+                    for col in range(8):
+                        symbol = board[row][col]
+                        if symbol != ".":
+                            test_board.set_piece_at(chess.square(col, 7 - row), chess.Piece.from_symbol(symbol))
+                test_board.turn = side == "white"
+                test_board.castling_rights = 0
+                if castling_rights.get("white_kingside"):
+                    test_board.castling_rights |= chess.BB_H1
+                if castling_rights.get("white_queenside"):
+                    test_board.castling_rights |= chess.BB_A1
+                if castling_rights.get("black_kingside"):
+                    test_board.castling_rights |= chess.BB_H8
+                if castling_rights.get("black_queenside"):
+                    test_board.castling_rights |= chess.BB_A8
+                if not test_board.is_valid():
+                    return jsonify({"error": "Normal-chess puzzle position is not valid under standard chess rules."}), 400
             if not isinstance(solution, list) or not 2 <= len(solution) <= 4:
                 return jsonify({"error": "Provide a 2 to 4 move solution."}), 400
             if not isinstance(difficulty, int) or not 1 <= difficulty <= 5:
@@ -205,7 +231,7 @@ import chess
                 "puzzle_type": puzzle_type, "title": title,
                 "description": description, "starting_position": board,
                 "side_to_move": side,
-                "castling_rights": data.get("castling_rights") or {},
+                "castling_rights": castling_rights,
                 "solution": solution, "solution_plies": solution_plies,
                 "difficulty": difficulty, "published_date": published_date,
                 "is_active": True
