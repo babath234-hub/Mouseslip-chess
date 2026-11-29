@@ -2977,6 +2977,11 @@ async function replyFeedback(feedbackId){
 
 function startMegaPuzzle(puzzleId){
     if(!requireLogin())return;
+    if(window.megaPuzzleRun?.status==="out_of_lives"){
+        document.getElementById("megaPuzzleLives").textContent="0";
+        alert("You have used all 10 lives for today's puzzle run. Your next run starts with 10 lives tomorrow.");
+        return;
+    }
     const puzzle=window.megaPuzzleCache?.[puzzleId];
     if(!puzzle)return;
     activeMegaPuzzle=puzzle;
