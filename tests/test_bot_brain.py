@@ -151,7 +151,7 @@ print("Local pre-move eligibility, capture explanations and login-time theme loa
 # boards use the selected board palette as well as the selected piece set.
 theme_regression_requirements = [
     'await loadCustomization();socket.emit("register_presence")',
-    'applyBoardTheme();\\n}\\nfunction replayFirst()',
+    'applyBoardTheme();\n}\nfunction replayFirst()',
     'function applyBoardTheme()',
     'function neoPieceSvg(piece)',
     'value="mono"',
