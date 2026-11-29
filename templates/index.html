@@ -1488,8 +1488,17 @@ async function botMove(){
 
 // LOCAL GAME RESULT
 function endLocalGame(winner,reason){
+    if(gameOver)return;
     gameOver=true;stopClock();
     playGameSound("end");
+    if(currentUser){
+        api("/api/player/daily-activity",{method:"POST",body:JSON.stringify({})})
+            .then(data=>{
+                currentUser.daily_streak=data.daily_streak||0;
+                currentUser.longest_daily_streak=data.longest_daily_streak||0;
+                updateAccountUI();
+            }).catch(()=>{});
+    }
     if(gameMode==="dailyChallenge"&&currentDailyChallenge){
         const result=winner==="draw"?"Draw":(winner===myColor?"Win":"Lose");
         const achieved=result===currentDailyChallenge.goal;
@@ -2411,8 +2420,10 @@ function renderFeaturedGame(elementId,game,countLabel){
     if(countLabel!==null)details.push(escapeHTML(countLabel));
     details.push("Winner: "+escapeHTML(game.winner_side||"Unknown"));
     details.push("Reason: "+escapeHTML(game.reason||"Completed game"));
+    const canViewReplay=!game.is_private||(currentUser&&[game.white_player,game.black_player].some(id=>String(id)===String(currentUser.id)));
     element.innerHTML="<p>"+details.join("</p><p>")+"</p>"+
-        (game.match_id?`<button class="secondary" onclick="viewReplay('${escapeHTML(game.match_id)}')">View Game Replay</button>`:"");
+        (game.match_id&&canViewReplay?`<button class="secondary" onclick="viewReplay('${escapeHTML(game.match_id)}')">View Game Replay</button>`:
+        game.is_private?"<small>Private replay — only the players can open it.</small>":"");
 }
 async function loadGameOfTheDay(){
     const ids=["gameOfDay","mostMouseslips","fewestMouseslips"];
