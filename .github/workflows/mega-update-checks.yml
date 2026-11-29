@@ -32,6 +32,8 @@ jobs:
           PY
       - name: Validate seeded puzzle solutions
         run: python tests/test_puzzle_seeds.py
+      - name: Validate bot second-brain behaviour
+        run: python tests/test_bot_brain.py
       - name: Check HTML structure and unique IDs
         run: |
           python - <<'PY'
