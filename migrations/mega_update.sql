@@ -198,3 +198,12 @@ create index if not exists mouseslip_bot_results_player_idx
     on public.mouseslip_bot_game_results (player_id, created_at desc);
 alter table public.mouseslip_bot_game_results enable row level security;
 grant select, insert, update, delete on table public.mouseslip_bot_game_results to service_role;
+
+
+-- Persist the player's in-progress position and move index for multi-move puzzles.
+alter table public.mouseslip_puzzle_runs
+    add column if not exists current_position jsonb,
+    add column if not exists current_side text,
+    add column if not exists current_rights jsonb not null default '{}'::jsonb,
+    add column if not exists current_en_passant jsonb,
+    add column if not exists current_step integer not null default 0;
