@@ -2979,7 +2979,7 @@ function startMegaPuzzle(puzzleId){
     if(!requireLogin())return;
     if(window.megaPuzzleRun?.status==="out_of_lives"){
         document.getElementById("megaPuzzleLives").textContent="0";
-        document.getElementById("megaPuzzleRunStatus").textContent="You have used all 10 lives for today's puzzle run. Your next run starts with 10 lives tomorrow.";
+        document.getElementById("megaPuzzleRunStatus").textContent="You have used all 10 lives. The next-step rule for an empty run has not been decided yet.";
         return;
     }
     const puzzle=window.megaPuzzleCache?.[puzzleId];
@@ -3133,7 +3133,7 @@ async function loadMegaHub(){
         window.megaPuzzleRun=run;
         document.getElementById("megaPuzzleLives").textContent=run.lives_remaining??10;
         document.getElementById("megaPuzzleCompleted").textContent=run.puzzles_completed??0;
-        document.getElementById("megaPuzzleRunStatus").textContent=run.status==="out_of_lives"?"All lives used. Your next run starts tomorrow.":"";
+        document.getElementById("megaPuzzleRunStatus").textContent=run.status==="out_of_lives"?"All 10 lives have been used. The next-step rule for an empty run has not been decided yet.":"";
         const daily=(data.puzzles||[]).filter(p=>p.puzzle_type==="daily_mouseslip");
         const normal=data.normal_puzzles||[];
         document.getElementById("megaPuzzleCount").textContent=daily.length+normal.length;
