@@ -1394,6 +1394,9 @@ def customization():
             data.get("piece_theme", "classic")
         )
         background = str(data.get("background_theme", "midnight"))
+        background_url = str(data.get("background_url", "")).strip()[:1000]
+        if background_url and (not background_url.startswith("https://") or any(ch in background_url for ch in ['"', "'", "(", ")", "<", ">", "\\", " "])):
+            return jsonify({"error": "Background image must be a direct HTTPS URL without spaces or special CSS characters."}), 400
 
         allowed_boards = {
             "classic", "blue", "green", "purple", "dark",
@@ -1426,7 +1429,8 @@ def customization():
             "player_id": player["id"],
             "board_theme": board,
             "piece_theme": pieces,
-            "background_theme": background
+            "background_theme": background,
+            "background_url": background_url
         }
 
         existing = (
