@@ -435,7 +435,10 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 else:
                     moving_piece = board[r][c]
                     rights = update_castling_rights_fn(rights, moving_piece, start_square, end_square)
-                    board, ep, captured = apply_move_fn(board, start_square, end_square, promotion, ep)
+                    actual_promotion = actual.get("promotion") or promotion
+                    board, ep, captured = apply_move_fn(
+                        board, start_square, end_square, actual_promotion, ep
+                    )
                     side = "black" if side == "white" else "white"
                     if reply:
                         reply_move = normalise_move(reply)
