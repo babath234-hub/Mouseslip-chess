@@ -739,6 +739,7 @@ def player_profile(username):
             (int(item.get("survival_rounds", 0) or 0) for item in bot_results if item.get("game_mode") == "survival"),
             default=0
         )
+        stats["survival_best_verified"] = False
         puzzle_profile = supabase.table("player_profiles").select(
             "puzzle_current_streak,puzzle_longest_streak"
         ).eq("player_id", str(player["id"])).limit(1).execute()
