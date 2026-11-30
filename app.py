@@ -708,7 +708,44 @@ def player_profile(username):
             }), 404
 
         player = result.data[0]
-        stats = get_combined_player_stats(player["id"])
+        stats = dict(get_combined_player_stats(player["id"]))
+        bot_results = supabase.table("mouseslip_bot_game_results").select(
+            "id,game_mode,bot_difficulty,won,mouseslips,king_captures,survival_rounds,created_at"
+        ).eq("player_id", str(player["id"])).order("created_at", desc=True).limit(500).execute().data or []
+        # Survival outcomes are browser-reported and are not verified game results.
+        # Keep them out of ordinary bot-game totals and win-rate calculations.
+        verified_mode_results = [
+            item for item in bot_results
+            if item.get("game_mode") != "survival"
+        ]
+        bot_games = len(verified_mode_results)
+        bot_wins = sum(1 for item in verified_mode_results if item.get("won"))
+        bot_slips = sum(int(item.get("mouseslips", 0) or 0) for item in verified_mode_results)
+        stats["games_played"] = int(stats.get("games_played", 0) or 0) + bot_games
+        stats["wins"] = int(stats.get("wins", 0) or 0) + bot_wins
+        stats["losses"] = max(0, stats["games_played"] - stats["wins"])
+        stats["win_rate"] = round((stats["wins"] / stats["games_played"]) * 100, 1) if stats["games_played"] else 0
+        stats["mouseslips"] = int(stats.get("mouseslips", 0) or 0) + bot_slips
+        stats["bot_games"] = bot_games
+        stats["bot_win_rates"] = {}
+        for item in verified_mode_results:
+            key = str(item.get("bot_difficulty", 1))
+            value = stats["bot_win_rates"].setdefault(key, {"games": 0, "wins": 0})
+            value["games"] += 1
+            value["wins"] += 1 if item.get("won") else 0
+        for value in stats["bot_win_rates"].values():
+            value["win_rate"] = round((value["wins"] / value["games"]) * 100, 1) if value["games"] else 0
+        stats["survival_best_round"] = max(
+            (int(item.get("survival_rounds", 0) or 0) for item in bot_results if item.get("game_mode") == "survival"),
+            default=0
+        )
+        stats["survival_best_verified"] = False
+        puzzle_profile = supabase.table("player_profiles").select(
+            "puzzle_current_streak,puzzle_longest_streak"
+        ).eq("player_id", str(player["id"])).limit(1).execute()
+        puzzle_profile_data = puzzle_profile.data[0] if puzzle_profile.data else {}
+        stats["puzzle_current_streak"] = int(puzzle_profile_data.get("puzzle_current_streak", 0) or 0)
+        stats["puzzle_longest_streak"] = int(puzzle_profile_data.get("puzzle_longest_streak", 0) or 0)
 
         all_players = (
             supabase.table("players")
@@ -794,7 +831,8 @@ def player_profile(username):
             "stats": stats,
             "achievements": achievement_rows,
             "killer_progress": killer_progress,
-            "history": history_result.data or []
+            "history": history_result.data or [],
+            "bot_history": bot_results
         })
 
     except Exception:
@@ -1376,7 +1414,8 @@ def customization():
 
             settings = result.data[0] if result.data else {
                 "board_theme": "classic",
-                "piece_theme": "classic"
+                "piece_theme": "classic",
+                "background_theme": "midnight"
             }
 
             return jsonify({
@@ -1392,13 +1431,21 @@ def customization():
         pieces = str(
             data.get("piece_theme", "classic")
         )
+        background = str(data.get("background_theme", "midnight"))
+        background_url = str(data.get("background_url", "")).strip()[:1000]
+        if background_url and (not background_url.startswith("https://") or any(ch in background_url for ch in ['"', "'", "(", ")", "<", ">", "\\", " "])):
+            return jsonify({"error": "Background image must be a direct HTTPS URL without spaces or special CSS characters."}), 400
 
         allowed_boards = {
-            "classic", "blue", "green", "purple", "dark"
+            "classic", "blue", "green", "purple", "dark",
+            "wood", "red", "teal", "marble"
+        }
+        allowed_backgrounds = {
+            "midnight", "slate", "forest", "sand", "violet"
         }
 
         allowed_pieces = {
-            "classic", "modern", "simple"
+            "classic", "modern", "bold", "mono", "outline", "simple"
         }
 
         if board not in allowed_boards:
@@ -1411,10 +1458,17 @@ def customization():
                 "error": "Invalid piece theme."
             }), 400
 
+        if background not in allowed_backgrounds:
+            return jsonify({
+                "error": "Invalid background theme."
+            }), 400
+
         values = {
             "player_id": player["id"],
             "board_theme": board,
-            "piece_theme": pieces
+            "piece_theme": pieces,
+            "background_theme": background,
+            "background_url": background_url
         }
 
         existing = (
@@ -1970,9 +2024,9 @@ def make_move(
     if intended_end not in destinations:
         raise ValueError("Your intended destination is not legal.")
 
-    # The browser selects a random eligible slip and sends both squares.
-    # The server validates the actual destination so clients cannot bypass
-    # the guaranteed-mouseslip rule or report false statistics.
+    # The browser sends the intended destination and a provisional legal
+    # destination for compatibility. The server independently selects the
+    # actual random slip below, so clients cannot choose a favourable outcome.
     if piece.lower() == "n":
         intended_direction = (intended_end[0] > r) - (intended_end[0] < r)
         alternatives = [
@@ -1989,18 +2043,28 @@ def make_move(
             and abs(destination[1] - intended_end[1]) <= 1
         ]
 
+    # The server, not the browser, chooses the random mouseslip destination.
+    # This prevents a player from choosing a favourable alternative manually.
+    # The chosen destination and seed are stored with the move for exact replay.
+    random_seed = secrets.randbits(63)
+    move_rng = random.Random(random_seed)
     if alternatives:
-        if end not in alternatives:
-            raise ValueError("Your move must mouseslip to an eligible nearby square.")
-    elif end != intended_end:
-        raise ValueError("There is no eligible mouseslip for that move.")
+        end = move_rng.choice(alternatives)
+    else:
+        end = intended_end
+
+    # Save the position that would have resulted from the exact intended
+    # destination. Analysis can compare this with the actual slipped position.
+    intended_fen_board, _, _ = apply_move(
+        board, start, intended_end, promotion, room.get("en_passant")
+    )
 
     nr, nc = end
 
     # Promotion itself also mouseslips: selecting one piece results in
     # a randomly selected different promotion piece.
     if piece.lower() == "p" and nr in (0, 7):
-        promotion = random.choice([
+        promotion = move_rng.choice([
             option for option in PROMOTIONS if option != promotion
         ])
 
@@ -2017,8 +2081,64 @@ def make_move(
     ):
         captured_piece = board[r][nc]
 
+    # Keep a complete explanation with every move so the move list,
+    # analysis panel and replay can reproduce why the destination was eligible.
+    all_destinations = list(destinations)
+    eligible_destinations = list(alternatives)
+    excluded_destinations = []
+    destination_eligibility = []
+    for destination in all_destinations:
+        destination_name = square_name(destination[0], destination[1])
+        destination_row, destination_col = destination
+        is_en_passant_destination = (
+            piece.lower() == "p"
+            and tuple(room.get("en_passant") or ()) == destination
+            and c != destination_col
+            and board[destination_row][destination_col] == "."
+        )
+        is_capture_destination = (
+            board[destination_row][destination_col] != "."
+            or is_en_passant_destination
+        )
+        if destination == intended_end:
+            status = "intended"
+            reason = "This was the destination you intended; it is not counted as an alternative."
+        elif destination in eligible_destinations:
+            status = "eligible"
+            reason = (
+                "Eligible: the knight slip continues in the permitted forward rank direction."
+                if piece.lower() == "n" else
+                "Eligible: this legal square is within one square of the intended destination."
+            )
+        else:
+            status = "excluded"
+            reason = (
+                "Excluded by the knight exception: this square goes behind the piece or does not continue in the intended rank direction."
+                if piece.lower() == "n" else
+                "Excluded because this legal square is more than one square away from the intended destination."
+            )
+            excluded_destinations.append({
+                "square": destination_name,
+                "reason": reason
+            })
+        if is_capture_destination:
+            reason += " This destination is also a legal capture."
+        destination_eligibility.append({
+            "square": destination_name,
+            "status": status,
+            "reason": reason,
+            "capture": is_capture_destination
+        })
+
     # The server determines whether the move slipped.
     slipped = intended_end != end
+    probability = (1 / len(eligible_destinations)) if eligible_destinations else 0
+    slip_explanation = (
+        f"{len(eligible_destinations)} eligible alternative destination(s); "
+        f"each had a {probability:.1%} selection chance."
+        if eligible_destinations else
+        "No eligible alternative destination existed, so the intended square was used."
+    )
 
     new_board, new_ep, _ = apply_move(
         board,
@@ -2048,7 +2168,16 @@ def make_move(
         ),
         "piece": piece,
         "player_id": player_id,
+        "random_seed": random_seed,
         "slipped": slipped,
+        "eligible_destinations": [
+            square_name(destination[0], destination[1])
+            for destination in eligible_destinations
+        ],
+        "excluded_destinations": excluded_destinations,
+        "destination_eligibility": destination_eligibility,
+        "slip_probability": probability,
+        "slip_explanation": slip_explanation,
         "captured": captured_piece != ".",
         "captured_piece": captured_piece,
         "promotion": (
@@ -2056,7 +2185,8 @@ def make_move(
             if piece.lower() == "p" and nr in (0, 7)
             else None
         ),
-        "fen_board": new_board
+        "fen_board": new_board,
+        "intended_fen_board": intended_fen_board
     }
 
     room["moves"].append(move)
@@ -2078,7 +2208,10 @@ def new_room(
     black_id=None,
     tournament_id=None,
     tournament_match_id=None,
-    private=False
+    private=False,
+    starting_position=None,
+    starting_side="white",
+    starting_rights=None
 ):
     code = "".join(
         secrets.choice(string.ascii_uppercase + string.digits)
@@ -2100,15 +2233,22 @@ def new_room(
         "black": black,
         "white_id": white_id,
         "black_id": black_id,
-        "board": initial_board(),
-        "rights": {
+        "board": copy_board(starting_position) if starting_position is not None else initial_board(),
+        "starting_position": copy_board(starting_position) if starting_position is not None else initial_board(),
+        "starting_side": starting_side,
+        "rights": dict(starting_rights) if starting_rights is not None else ({
             "white_kingside": True,
             "white_queenside": True,
             "black_kingside": True,
             "black_queenside": True
-        },
+        } if starting_position is None else {
+            "white_kingside": False,
+            "white_queenside": False,
+            "black_kingside": False,
+            "black_queenside": False
+        }),
         "en_passant": None,
-        "turn": "white",
+        "turn": starting_side,
         "moves": [],
         "halfmove_clock": 0,
         "position_counts": {},
@@ -2211,12 +2351,17 @@ ACHIEVEMENT_DEFINITIONS = {
         "icon": "⭐"
     },
     "winning_streak": {
-        "name": "Winning Streak",
-        "description": "Reach a 5-game win streak.",
+        "name": "Perfect Record",
+        "description": "Win 5 games in a row.",
         "icon": "🔥"
     },
+    "king_hunter": {
+        "name": "King Hunter",
+        "description": "Capture 10 kings.",
+        "icon": "👑"
+    },
     "daily_dedication": {
-        "name": "Daily Dedication",
+        "name": "Daily Player",
         "description": "Complete 7 Daily Challenges.",
         "icon": "📅"
     },
@@ -2273,8 +2418,13 @@ def check_player_achievements(player_id):
 
     try:
         stats = get_player_stats(player_id)
-        games = int(stats.get("games_played", 0) or 0)
-        wins = int(stats.get("wins", 0) or 0)
+        online_games = int(stats.get("games_played", 0) or 0)
+        online_wins = int(stats.get("wins", 0) or 0)
+        bot_rows = supabase.table("mouseslip_bot_game_results").select(
+            "won,king_captures"
+        ).eq("player_id", player_id).execute().data or []
+        games = online_games + len(bot_rows)
+        wins = online_wins + sum(1 for row in bot_rows if row.get("won"))
         streak = int(
             stats.get("longest_win_streak", 0)
             or stats.get("longest_win_streak", 0)
@@ -2289,7 +2439,7 @@ def check_player_achievements(player_id):
             unlock_player_achievement(player_id, "veteran")
         if streak >= 5:
             unlock_player_achievement(player_id, "winning_streak")
-        if wins >= 25:
+        if online_wins >= 25:
             unlock_player_achievement(player_id, "online_champion")
 
         daily = (
@@ -2300,6 +2450,19 @@ def check_player_achievements(player_id):
         )
         if int(daily.count or 0) >= 7:
             unlock_player_achievement(player_id, "daily_dedication")
+
+        killer_result = (
+            supabase.table("player_killer_progress")
+            .select("king_captures")
+            .eq("player_id", player_id)
+            .execute()
+        )
+        total_king_captures = sum(
+            int(row.get("king_captures", 0) or 0)
+            for row in (killer_result.data or [])
+        ) + sum(int(row.get("king_captures", 0) or 0) for row in bot_rows)
+        if total_king_captures >= 10:
+            unlock_player_achievement(player_id, "king_hunter")
     except Exception:
         app.logger.exception(
             "Could not evaluate achievements for player %s.",
@@ -2397,6 +2560,10 @@ def finish_room(code, winner, reason):
                     "p_moves": room["moves"]
                 }
             ).execute()
+            supabase.table("match_history").update({
+                "starting_position": room.get("starting_position") or initial_board(),
+                "starting_side": room.get("starting_side", "white")
+            }).eq("match_id", match_id).execute()
 
         except Exception:
             app.logger.exception(
@@ -2428,6 +2595,8 @@ def finish_room(code, winner, reason):
                         "reason": reason,
                         "rated": bool(room.get("rated")),
                         "moves": room.get("moves", []),
+                        "starting_position": room.get("starting_position") or initial_board(),
+                        "starting_side": room.get("starting_side", "white"),
                         "is_private": True,
                         "created_at": utc_now()
                     }).execute()
@@ -2990,6 +3159,31 @@ def create_private_lobby(data):
     data = data or {}
 
     rated = bool(data.get("rated", False))
+    starting_position = data.get("starting_position")
+    starting_side = str(data.get("side_to_move", "white"))
+    starting_rights = data.get("castling_rights")
+    if starting_side not in ("white", "black"):
+        emit("match_error", {"error": "Invalid side to move."})
+        return
+    if starting_position is not None:
+        allowed_pieces = {".", "p", "n", "b", "r", "q", "k", "P", "N", "B", "R", "Q", "K"}
+        if (
+            not isinstance(starting_position, list) or len(starting_position) != 8
+            or any(not isinstance(row, list) or len(row) != 8 for row in starting_position)
+            or any(piece not in allowed_pieces for row in starting_position for piece in row)
+            or sum(piece == "K" for row in starting_position for piece in row) != 1
+            or sum(piece == "k" for row in starting_position for piece in row) != 1
+        ):
+            emit("match_error", {"error": "Custom positions must be an 8 by 8 board with exactly one king of each colour."})
+            return
+        starting_rights = starting_rights if isinstance(starting_rights, dict) else {
+            "white_kingside": False, "white_queenside": False,
+            "black_kingside": False, "black_queenside": False
+        }
+        starting_rights = {
+            key: bool(starting_rights.get(key, False))
+            for key in ("white_kingside", "white_queenside", "black_kingside", "black_queenside")
+        }
 
     try:
         seconds = int(data.get("seconds", 300))
@@ -3012,7 +3206,10 @@ def create_private_lobby(data):
         rated,
         player["id"],
         None,
-        private=True
+        private=True,
+        starting_position=starting_position,
+        starting_side=starting_side,
+        starting_rights=starting_rights
     )
 
     join_room(room["code"])
@@ -3302,7 +3499,13 @@ def online_move(data):
                     "to": move["to"],
                     "piece": move["piece"],
                     "captured": move["captured_piece"],
-                    "promotion": move["promotion"]
+                    "promotion": move["promotion"],
+                    "intended_to": move.get("intended_to"),
+                    "slipped": move.get("slipped", False),
+                    "is_castle": (
+                        str(move.get("piece", "")).lower() == "k"
+                        and abs(parse_square(move["to"])[1] - parse_square(move["from"])[1]) == 2
+                    )
                 },
                 "turn": room["turn"],
                 "white_time": room["white_time"],
@@ -4316,6 +4519,15 @@ def health():
         "status": "ok",
         "application": "Mouseslip Chess"
     })
+
+
+# Register additive routes from the mega-update module after the existing helpers exist.
+from mega_features import create_mega_blueprint
+app.register_blueprint(create_mega_blueprint(
+    supabase, require_player, current_player,
+    pseudo_moves, apply_move, update_castling_rights, piece_color,
+    check_player_achievements
+))
 
 
 if __name__ == "__main__":

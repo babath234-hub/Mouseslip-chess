@@ -1,0 +1,102 @@
+name: Mega Update Checks
+
+on:
+  push:
+    branches: [mega-update]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python modules
+        run: python -m py_compile app.py mega_features.py
+      - name: Verify normal-chess rules dependency
+        run: |
+          python -m pip install python-chess==1.999 Flask
+          python -c "import chess; print('python-chess', chess.__version__)"
+      - name: Parse Supabase migration SQL
+        run: |
+          python -m pip install pglast
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          sql = Path("migrations/mega_update.sql").read_text(encoding="utf-8")
+          statements = parse_sql(sql)
+          print(f"Parsed {len(statements)} PostgreSQL statements.")
+          PY
+      - name: Validate seeded puzzle solutions
+        run: python tests/test_puzzle_seeds.py
+      - name: Validate puzzle publishing lines
+        run: python tests/test_puzzle_publish_validation.py
+      - name: Check Academy verified-game claims
+        run: python tests/test_academy_claims.py
+      - name: Prevent unverified bot results from entering public leaderboards
+        run: python tests/test_public_leaderboards.py
+      - name: Validate Mouseslip-aware bot search
+        run: python tests/test_mouseslip_search.py
+      - name: Validate bot second-brain behaviour
+        run: python tests/test_bot_brain.py
+      - name: Check HTML structure and unique IDs
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Checker(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = set()
+                  self.duplicates = []
+
+              def handle_starttag(self, tag, attrs):
+                  values = dict(attrs)
+                  value = values.get("id")
+                  if value:
+                      if value in self.ids:
+                          self.duplicates.append(value)
+                      self.ids.add(value)
+
+          parser = Checker()
+          parser.feed(Path("templates/index.html").read_text(encoding="utf-8"))
+          if parser.duplicates:
+              raise SystemExit("Duplicate HTML IDs: " + ", ".join(parser.duplicates))
+          print(f"HTML parsed; checked {len(parser.ids)} unique IDs.")
+          class ScriptExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.scripts = []
+                  self.active = False
+                  self.current = []
+                  self.external = False
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script":
+                      values = dict(attrs)
+                      self.active = True
+                      self.external = "src" in values
+                      self.current = []
+
+              def handle_data(self, data):
+                  if self.active and not self.external:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.active:
+                      if not self.external:
+                          self.scripts.append("".join(self.current))
+                      self.active = False
+
+          scripts = ScriptExtractor()
+          scripts.feed(Path("templates/index.html").read_text(encoding="utf-8"))
+          if not scripts.scripts:
+              raise SystemExit("No inline JavaScript found.")
+          Path("/tmp/mouseslip-main.js").write_text(scripts.scripts[0], encoding="utf-8")
+          PY
+      - name: Check main browser JavaScript syntax
+        run: node --check /tmp/mouseslip-main.js

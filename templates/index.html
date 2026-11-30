@@ -75,14 +75,21 @@ nav button{background:var(--panel2);border:1px solid var(--border);color:white;p
 .square.light{background:var(--light-square)}
 .square.dark{background:var(--dark-square)}
 .square.selected{box-shadow:inset 0 0 0 5px #f6d365}
+.square.intended-preview{outline:5px solid #f0b429;outline-offset:-5px;animation:intendedPulse .3s ease-in-out infinite alternate}
+@keyframes intendedPulse{from{filter:brightness(1)}to{filter:brightness(1.35)}}
 .square.legal::after{content:"";position:absolute;width:23%;height:23%;border-radius:50%;background:#253c4b88}
 .square.capture::after{width:78%;height:78%;border:5px solid #c03939aa;background:transparent}
 .square.lastmove{background-image:linear-gradient(#f7d35a66,#f7d35a66)}
 .piece{z-index:2;line-height:1;display:inline-block}
 .piece.white-piece{color:#fff;text-shadow:0 1px 2px #111,-1px -1px 0 #222,1px -1px 0 #222,-1px 1px 0 #222,1px 1px 0 #222}
 .piece.black-piece{color:#151515;text-shadow:0 1px 2px #fff8}
-.piece.classic{font-family:Georgia,"Times New Roman",serif;font-weight:400}.piece.modern{font-family:"Segoe UI Symbol","Noto Sans Symbols 2",sans-serif;font-weight:900;font-size:1.08em;-webkit-text-stroke:.55px currentColor;filter:drop-shadow(0 2px 1px #0006);transform:scale(1.06)}
+.piece.classic{font-family:Georgia,"Times New Roman",serif;font-weight:400}.piece.modern{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:5%;font-size:1em;filter:none;transform:none;text-shadow:none}.piece.modern.white-piece{color:#fff;text-shadow:none;-webkit-text-stroke:0}.piece.modern.black-piece{color:#000;text-shadow:none;-webkit-text-stroke:0}.neo-piece-art{display:block;width:100%;height:100%;fill:currentColor;overflow:visible}
 .piece.simple{font-family:Arial,sans-serif;font-size:.68em;font-weight:900;line-height:1;border:2px solid currentColor;border-radius:50%;width:1.15em;height:1.15em;display:flex;align-items:center;justify-content:center}
+.piece.bold{font-family:Georgia,"Times New Roman",serif;font-weight:900;transform:scale(1.08)}
+.piece.mono{font-family:"Segoe UI Symbol","Noto Sans Symbols 2",sans-serif;font-weight:600;text-shadow:none}
+.piece.outline{-webkit-text-stroke:1.2px currentColor;text-shadow:none}
+.piece.outline.white-piece{color:#fff;-webkit-text-stroke:1.2px #222}
+.piece.outline.black-piece{color:#111;-webkit-text-stroke:1.2px #fff}
 #arrowLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
 #gameInfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
 .clock{background:#182131;border:2px solid #354258;border-radius:12px;padding:12px 14px;min-width:0;text-align:center;display:flex;flex-direction:column;gap:5px;transition:border-color .15s,background .15s}
@@ -95,9 +102,14 @@ nav button{background:var(--panel2);border:1px solid var(--border);color:white;p
 #chatMessages{max-height:180px;overflow-y:auto;background:#111725;padding:10px;border-radius:8px}
 #moveList{max-height:190px;overflow-y:auto;background:#111725;padding:10px;border-radius:8px;font-size:13px}
 .move-line{padding:4px 0;border-bottom:1px solid #293146}
+.move-details{margin:5px 0 8px 22px;color:var(--muted);font-size:12px}
+.move-details summary{cursor:pointer;color:#a9caff}
+.move-details ul{margin:5px 0;padding-left:18px}
+.academy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.academy-card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:14px}
+.academy-card h3{margin-top:0}
 .chat-line{padding:5px 0;border-bottom:1px solid #293146}
 #gameStatus{text-align:center;font-weight:bold;margin:12px}
-#lastGameResult{text-align:center;padding:10px;margin:10px 0;background:#182131;border:1px solid #52627a;border-radius:9px;font-weight:700;color:#f4d58a}
 #onlinePlayerCount{font-size:12px;color:#b8c7dc;white-space:nowrap;padding:7px 9px;background:#182131;border:1px solid #354258;border-radius:8px}
 #tournamentBracket{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:12px;overflow-x:auto}
 .round-column{min-width:150px;background:#151b29;padding:10px;border-radius:9px}
@@ -125,8 +137,25 @@ footer{text-align:center;color:var(--muted);padding:25px;font-size:13px}
 }
 
 @media(max-width:600px){
-header{padding:12px}.container{width:96%;margin:14px auto}
-.panel{padding:14px}#tournamentBracket{grid-template-columns:repeat(5,160px)}
+header{padding:12px;justify-content:center}
+#accountBar{width:100%;justify-content:center;gap:7px}
+.container{width:96%;margin:14px auto}
+.panel{padding:14px;overflow-wrap:anywhere}
+#tournamentBracket{grid-template-columns:repeat(5,160px)}
+.button-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.menu-button{padding:14px 10px;min-height:84px;font-size:15px}
+.menu-button span{font-size:12px}
+.row>*{min-width:100%}
+.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat-card{padding:12px}
+.stat-card strong{font-size:22px}
+#boardArea{width:100%;margin:10px auto}
+.square{font-size:clamp(19px,8vw,42px)}
+#globalBackButton{bottom:8px;left:8px;padding:10px 13px}
+}
+@media(max-width:360px){
+.button-grid{grid-template-columns:1fr}
+#accountBar button{padding:8px 10px}
 }
 </style>
 </head>
@@ -163,6 +192,8 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <button class="menu-button" onclick="openHallOfFame()">Hall of Fame<span>All-time records</span></button>
             <button class="menu-button" onclick="showScreen('dailyScreen');loadDailyChallenge()">Daily Challenge<span>See today's challenge</span></button>
             <button class="menu-button" onclick="showScreen('rulesScreen')">How to Play<span>Learn the rules</span></button>
+            <button class="menu-button" onclick="showScreen('academyScreen')">Mouseslip Academy<span>Lessons, strategy and examples</span></button>
+            <button class="menu-button" onclick="showScreen('megaHubScreen');loadMegaHub()">Mega Update Hub<span>Puzzles, custom presets, opening practice and collections</span></button>
         </div>
     </div>
     <div class="panel">
@@ -176,6 +207,117 @@ header{padding:12px}.container{width:96%;margin:14px auto}
     <div class="panel">
         <h2>Fewest Mouseslips</h2>
         <div id="fewestMouseslips"><p>Loading featured game...</p></div>
+    </div>
+</section>
+
+<section id="megaHubScreen" class="screen">
+    <div class="panel">
+        <h2>More Ways to Play</h2>
+        <p>Choose a training activity or challenge yourself against increasingly difficult bots.</p>
+        <div class="row wrap">
+            <button class="primary" onclick="startSurvivalGame()">Start Survival Mode</button>
+            <button class="secondary" onclick="showScreen('trainingScreen')">Training Mode</button>
+            <button class="secondary" onclick="showScreen('openingPracticeScreen')">Opening Practice</button>
+            <button class="secondary" onclick="showScreen('friendChallengeScreen')">Friend Challenge</button>
+        </div>
+        <p id="survivalStatus" class="message">Survival progress: not started.</p>
+    </div>
+    
+    <div class="panel">
+        <h2>Mouseslip Chess — Mega Update Hub</h2>
+        <p>Explore the new training, puzzle, custom-game and collection tools. Puzzle content appears here when it has been published.</p>
+        <div class="stat-grid">
+            <div class="stat-card">Puzzle lives<strong id="megaPuzzleLives">10</strong></div>
+            <div class="stat-card">Puzzles completed<strong id="megaPuzzleCompleted">0</strong></div>
+            <div class="stat-card">Available puzzles<strong id="megaPuzzleCount">0</strong></div>
+        </div>
+        <div id="megaPuzzleStatus" class="message">Loading puzzle hub...</div>
+        <h3>Daily Mouseslip Puzzles</h3>
+        <div id="megaDailyPuzzles"><p>No daily puzzles have been published yet.</p></div>
+        <h3>Normal Chess Puzzles</h3>
+        <p>These use normal chess positions, but your intended move must still survive the Mouseslip.</p>
+        <div id="megaNormalPuzzles"><p>No normal chess puzzles have been published yet.</p></div>
+    </div>
+    <div class="panel hidden" id="megaPuzzleAdmin">
+        <h2>Puzzle Publisher (Admin)</h2>
+        <p>Schedule a daily puzzle or add a normal-chess puzzle. Each solution contains 1–4 player moves. Every non-final player move must include an opponent_reply. The solution stays on the server and is never sent to players.</p>
+        <label>Puzzle type</label><select id="megaPuzzleAdminType"><option value="daily_mouseslip">Daily Mouseslip</option><option value="normal_chess">Normal Chess</option></select>
+        <label>Publish date (daily only; YYYY-MM-DD)</label><input id="megaPuzzleAdminDate" type="date">
+        <label>Title</label><input id="megaPuzzleAdminTitle" maxlength="120">
+        <label>Description</label><textarea id="megaPuzzleAdminDescription" rows="2"></textarea>
+        <label>Starting position (8 × 8 JSON board)</label><textarea id="megaPuzzleAdminBoard" rows="5">[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]]</textarea>
+        <label>Side to move</label><select id="megaPuzzleAdminSide"><option value="white">White</option><option value="black">Black</option></select>
+        <label>Solution JSON</label><textarea id="megaPuzzleAdminSolution" rows="6" placeholder='[{"intended":{"from":"e2","to":"e4"},"actual":{"from":"e2","to":"e3"},"opponent_reply":{"from":"e7","to":"e5"}},{"intended":{"from":"g1","to":"f3"},"actual":{"from":"g1","to":"h3"}}]'></textarea>
+        <label>Length in plies (2–8)</label><input id="megaPuzzleAdminPlies" type="number" min="2" max="8" value="4">
+        <label>Difficulty (1–5)</label><input id="megaPuzzleAdminDifficulty" type="number" min="1" max="5" value="2">
+        <button class="primary" onclick="publishMegaPuzzle()">Publish puzzle</button>
+        <p id="megaPuzzleAdminMessage"></p>
+    </div>
+    <div class="panel">
+        <h2>Custom Game Presets</h2>
+        <p>Save your own Mouseslip game settings for quick reuse.</p>
+        <label>Preset name</label><input id="megaCustomTitle" maxlength="80" placeholder="My custom rules">
+        <label>Visibility</label><select id="megaCustomVisibility"><option value="private">Private</option><option value="friends">Friends</option><option value="public">Public</option></select>
+        <label>Settings (JSON)</label><textarea id="megaCustomSettings" rows="4">{ "mouseslip": true, "king_capture": true, "difficulty": 2, "seconds": 300, "increment": 0 }</textarea>
+        <label>Optional starting board (8 rows of 8 piece codes; use "." for empty)</label>
+        <textarea id="megaCustomPosition" rows="5" placeholder='[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]]'></textarea>
+        <button class="primary" onclick="saveMegaCustomGame()">Save preset</button>
+        <div id="megaCustomMessage"></div>
+        <div id="megaCustomGames"><p>Your saved presets will appear here.</p></div>
+    </div>
+    <div class="panel">
+        <h2>Opening Practice Progress</h2>
+        <p>Track your progress as you practise openings. This records your own practice attempts.</p>
+        <label>Opening name</label><input id="megaOpeningKey" maxlength="100" placeholder="Italian Game">
+        <label>Position / move number</label><input id="megaOpeningIndex" type="number" min="0" max="100" value="1">
+        <label><input id="megaOpeningSuccess" type="checkbox" style="width:auto;margin-right:8px">I completed this practice step successfully</label>
+        <button class="secondary" onclick="saveMegaOpeningProgress()">Save practice progress</button>
+        <div id="megaOpeningMessage"></div>
+        <h3>Saved opening progress</h3><div id="megaOpeningProgress"><p>Loading progress...</p></div>
+    </div>
+    <div class="panel">
+        <h2>Game Collections</h2>
+        <p>Create collections of games you want to keep together, such as your best wins or most interesting Mouseslips.</p>
+        <label>Collection name</label><input id="megaCollectionTitle" maxlength="80" placeholder="My best games">
+        <label>Description</label><input id="megaCollectionDescription" maxlength="500" placeholder="Games I want to remember">
+        <button class="primary" onclick="createMegaCollection()">Create collection</button>
+        <div id="megaCollectionMessage"></div>
+        <div id="megaCollections"><p>Your collections will appear here.</p></div>
+        <h3>Public Game Collections</h3>
+        <div id="megaPublicCollections"><p>Loading public collections...</p></div>
+        <div id="megaCollectionGames"></div>
+        <label>Add a completed game by its replay ID</label><input id="megaCollectionMatchId" placeholder="Replay ID">
+        <label>Collection ID</label><input id="megaCollectionId" placeholder="Collection ID">
+        <button class="secondary" onclick="addMegaCollectionGame()">Add game to collection</button>
+    </div>
+    <div class="panel">
+        <h2>Survival Mode Records</h2>
+        <p>Survival mode is part of the full mega-update. The records table will appear once completed runs are being recorded by verified games.</p>
+        <div id="megaSurvivalLeaderboard"><p>Loading records...</p></div>
+    </div>
+    <div class="panel">
+        <h2>Competitive Leaderboards</h2>
+        <label>Leaderboard period</label>
+        <select id="megaLeaderboardPeriod" onchange="loadMegaPeriodLeaderboard()"><option value="daily">Today</option><option value="weekly">This week</option><option value="season">This season</option><option value="alltime" selected>All-time</option></select>
+        <div id="megaPeriodLeaderboard"><p>Loading leaderboard...</p></div>
+    </div>
+    <div class="panel">
+        <h2>Detailed Player Statistics</h2>
+        <div class="stat-grid">
+            <div class="stat-card">Games<strong id="megaStatGames">0</strong></div>
+            <div class="stat-card">Wins<strong id="megaStatWins">0</strong></div>
+            <div class="stat-card">Win rate<strong id="megaStatWinRate">0%</strong></div>
+            <div class="stat-card">Mouseslips<strong id="megaStatSlips">0</strong></div>
+            <div class="stat-card">Bot games<strong id="megaStatBotGames">0</strong></div>
+            <div class="stat-card">Best survival<strong id="megaStatSurvival">0</strong></div>
+            <div class="stat-card">Puzzle streak<strong id="megaStatPuzzleStreak">0</strong></div>
+            <div class="stat-card">Longest puzzle streak<strong id="megaStatPuzzleBestStreak">0</strong></div>
+        </div>
+        <p id="megaStatFavourite">Favourite piece: —</p>
+        <h3>Win rates by bot difficulty</h3><div id="megaStatBotRates"></div>
+        <h3>Most common slip destinations</h3><div id="megaStatSlipSquares"></div>
+        <h3>Most successful opening moves</h3><div id="megaStatOpenings"></div>
+        <h3>Personal best games</h3><div id="megaStatBestGames"></div>
     </div>
 </section>
 
@@ -218,6 +360,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <h2>Play Against Bot</h2>
         <label>Bot difficulty: <strong id="botDifficultyLabel">2 — Normal</strong></label>
         <input id="botDifficulty" type="range" min="1" max="4" step="1" value="2" oninput="document.getElementById('botDifficultyLabel').textContent=this.value+' — '+(['','Easy','Normal','Hard','Expert'][Number(this.value)])">
+        <p class="muted">Easy (~500 Elo): capture/check focus. Normal (~1500 Elo): avoids obvious lower-value attackers. Hard (~2000 Elo): quick Stockfish evaluation of every eligible slip. Expert: full-strength Stockfish evaluates every eligible slip without a strength cap.</p>
         <label>Your colour</label>
         <select id="botColor"><option value="white">White</option><option value="black">Black</option><option value="random">Random</option></select>
         <label>Time control</label>
@@ -286,7 +429,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
             <h3>Game Analysis</h3>
             <p id="analysisStatus">Stockfish analysis has not started.</p>
             <div id="analysisResults"></div>
-            <p class="muted">Analysis is an estimate: Stockfish uses standard chess rules, while Mouseslip Chess has different move and king-capture rules. Castling and en-passant rights are simplified in the analysis positions.</p>
+            <p class="muted">Analysis combines a Stockfish standard-chess baseline with a separate one-ply Mouseslip-rule estimate. The variant estimate is heuristic, not a full search over random slip outcomes; castling and en-passant rights are simplified.</p>
         </div>
     </div>
 </section>
@@ -322,6 +465,7 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <h2 id="publicProfileTitle">Player Profile</h2>
         <div id="publicProfileDetails">Loading profile...</div>
         <div id="publicProfileStats" class="stat-grid"></div>
+        <h3>Player Titles</h3><div id="publicProfileTitles" class="button-grid"></div>
         <h3>Achievements</h3><div id="publicProfileAchievements" class="button-grid"></div>
         <h3>Recent Games</h3><div id="publicProfileHistory"></div>
     </div>
@@ -331,6 +475,8 @@ header{padding:12px}.container{width:96%;margin:14px auto}
     <div class="panel"><h2>Player Profile</h2><div id="profileDetails"><p>Loading profile...</p></div><p id="profileDailyStreak"></p></div>
     <div class="panel"><h2>Statistics</h2><div id="profileStats" class="stat-grid"></div></div>
     <div class="panel">
+        <h2>Player Titles</h2>
+        <div id="profileTitles" class="button-grid"></div>
         <h2>Achievements</h2>
         <div id="profileAchievements" class="button-grid"></div>
         <h2>Killer Awards</h2>
@@ -338,12 +484,17 @@ header{padding:12px}.container{width:96%;margin:14px auto}
         <div id="killerAwards" class="button-grid"></div>
     </div>
     <div class="panel"><h2>Match History</h2><div id="profileHistory"></div></div>
+    <div class="panel"><h2>Bot Game History</h2><div id="profileBotHistory"></div></div>
     <div class="panel">
         <h2>Customise Your Game</h2>
         <label>Board theme</label>
-        <select id="boardTheme"><option value="classic">Classic</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Purple</option><option value="dark">Dark</option></select>
+        <select id="boardTheme"><option value="classic">Classic</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Purple</option><option value="dark">Dark</option><option value="wood">Wood</option><option value="red">Red</option><option value="teal">Teal</option><option value="marble">Marble</option></select>
         <label>Piece theme</label>
-        <select id="pieceTheme"><option value="classic">Classic</option><option value="modern">Modern</option><option value="simple">Simple</option></select>
+        <select id="pieceTheme"><option value="classic">Classic</option><option value="modern">Modern (Neo-inspired)</option><option value="bold">Bold</option><option value="mono">Monochrome</option><option value="outline">Outline</option><option value="simple">Simple</option></select>
+        <label>Website background</label>
+        <select id="backgroundTheme"><option value="midnight">Midnight</option><option value="slate">Slate</option><option value="forest">Forest</option><option value="sand">Sand</option><option value="violet">Violet</option></select>
+        <label>Custom background image URL (optional HTTPS image link)</label>
+        <input id="backgroundImageUrl" type="url" maxlength="1000" placeholder="https://example.com/background.jpg">
         <button class="primary" onclick="saveCustomization()">Save Customisation</button>
         <div id="customizationMessage"></div>
     </div>
@@ -436,6 +587,117 @@ header{padding:12px}.container{width:96%;margin:14px auto}
     </div>
 </section>
 
+<section id="academyScreen" class="screen">
+    <div class="panel">
+        <h2>Mouseslip Academy</h2>
+        <p>Learn the rules step by step, with examples of eligible and ineligible destinations.</p>
+        <div class="academy-grid">
+            <article class="academy-card"><h3>Basic mouseslips</h3><p>You choose an intended legal destination. If another legal destination qualifies as nearby, the game selects an eligible alternative at random.</p></article>
+            <article class="academy-card"><h3>The one-option rule</h3><p>If no other legal destination qualifies, the piece moves to the intended square. Mouseslips never create illegal moves.</p></article>
+            <article class="academy-card"><h3>Knights</h3><p>A knight's slip must follow the same rank direction as the intended move. It cannot slip behind the starting point or reverse direction.</p></article>
+            <article class="academy-card"><h3>Pawns</h3><p>A pawn's legal one-square and two-square advances are checked normally. A two-square move from its starting rank may slip to a nearby legal one-square destination.</p></article>
+            <article class="academy-card"><h3>Captures and en passant</h3><p>Captures can also slip. En passant is available only when its normal conditions are met, and a slipped destination must still be legal.</p></article>
+            <article class="academy-card"><h3>Castling</h3><p>Castling is a special king move. It is available only while the relevant castling rights and empty-square conditions remain valid; king and rook move together.</p></article>
+            <article class="academy-card"><h3>Promotion</h3><p>A pawn reaching the last rank promotes to a queen, rook, bishop or knight. The selected promotion can itself slip to a different promotion piece.</p></article>
+            <article class="academy-card"><h3>Winning</h3><p>Mouseslip Chess uses king capture. Capture the opposing king to win; normal checkmate is not the win condition.</p></article>
+            <article class="academy-card"><h3>Strategy</h3><p>Consider every eligible destination before moving. Avoid plans that depend on one exact square when another eligible square could leave a piece exposed.</p></article>
+            <article class="academy-card"><h3>Understanding probability</h3><p>If there are three eligible alternatives, each is equally likely under the current random selection rule. The intended square is not included in that alternative count.</p></article>
+            <article class="academy-card"><h3>Common mistake: assuming the exact square</h3><p>Do not build a plan that only works if a rook, bishop or queen reaches one precise square when another nearby legal destination is eligible.</p></article>
+            <article class="academy-card"><h3>Common mistake: forgetting captures</h3><p>A capture can mouseslip too. Check whether the alternative destination still captures a piece, or whether it lands on an empty square instead.</p></article>
+            <article class="academy-card"><h3>Advanced tactic: safe destinations</h3><p>Before choosing an intended move, inspect every eligible alternative and consider which pieces could be captured on the opponent's next turn.</p></article>
+            <article class="academy-card"><h3>Advanced tactic: flexible threats</h3><p>Prefer threats that remain useful from several possible landing squares. A plan that survives more than one outcome is often more reliable.</p></article>
+            <article class="academy-card"><h3>Endgame planning</h3><p>In king-and-piece endings, keep your king active and avoid relying on a single exact rook or pawn square. Remember that capturing the king wins.</p></article>
+            <article class="academy-card"><h3>Reviewing a game</h3><p>Use the move history and replay analysis to compare intended and actual destinations, review slip probabilities and learn which plans were too fragile.</p></article>
+            <article class="academy-card"><h3>Verified Mouseslip games</h3><p>A curated game library will appear here after complete replays have been independently reviewed. Player-submitted games are not labelled notable or verified until that review is complete.</p></article>
+        </div>
+        <div class="panel">
+            <h3>Interactive rule checks</h3>
+            <p><strong>Rook example:</strong> A rook on d4 intends to move to d6. Is d5 a legal mouseslip destination?</p>
+            <button class="secondary" onclick="checkAcademyExample('rook',true)">Legal</button>
+            <button class="secondary" onclick="checkAcademyExample('rook',false)">Illegal</button>
+            <p id="academyRookAnswer" aria-live="polite"></p>
+            <hr>
+            <p><strong>Knight exception:</strong> A knight on e4 intends f6. Can it slip to d2, which goes in the opposite rank direction?</p>
+            <button class="secondary" onclick="checkAcademyExample('knight',false)">Yes</button>
+            <button class="secondary" onclick="checkAcademyExample('knight',true)">No</button>
+            <p id="academyKnightAnswer" aria-live="polite"></p>
+            <hr>
+            <h4>More rule checks</h4>
+            <p><strong>Pawn movement:</strong> A pawn on e2 intends e4. If e3 is empty, can it slip to e3?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('pawn',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('pawn',false)">No</button>
+            <p id="academyPawnAnswer" aria-live="polite"></p>
+            <p><strong>Captures:</strong> A pawn on e4 intends to capture on d5. If e5 is empty and legal, can it be an eligible nearby destination?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('capture',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('capture',false)">No</button>
+            <p id="academyCaptureAnswer" aria-live="polite"></p>
+            <p><strong>Castling:</strong> Can a king castle after it has already moved?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('castling',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('castling',false)">No</button>
+            <p id="academyCastlingAnswer" aria-live="polite"></p>
+            <p><strong>Promotion:</strong> Can a pawn promote to a knight?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('promotion',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('promotion',false)">No</button>
+            <p id="academyPromotionAnswer" aria-live="polite"></p>
+            <p><strong>Winning:</strong> Does ordinary checkmate end a Mouseslip Chess game?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('winning',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('winning',false)">No</button>
+            <p id="academyWinningAnswer" aria-live="polite"></p>
+            <p><strong>Probability:</strong> If there are two eligible alternative destinations, does each have a 50% chance?</p>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('probability',true)">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('probability',false)">No</button>
+            <p id="academyProbabilityAnswer" aria-live="polite"></p>
+        </div>
+        <button class="secondary" onclick="showScreen('homeScreen')">Back to Home</button>
+    </div>
+</section>
+
+<section id="trainingScreen" class="screen">
+    <div class="panel">
+        <h2>Training Mode</h2>
+        <p>Practise against the bot without affecting your online rating. Choose a difficulty and time control, then play a full Mouseslip game.</p>
+        <label>Bot difficulty</label>
+        <select id="trainingDifficulty"><option value="1">Easy</option><option value="2" selected>Normal</option><option value="3">Hard</option><option value="4">Expert</option></select>
+        <label>Time control</label>
+        <select id="trainingTime"><option value="0">Unlimited</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option></select>
+        <label><input id="trainingUseCustomPosition" type="checkbox" style="width:auto;margin-right:8px">Start from a custom training position</label>
+        <button class="secondary" onclick="showScreen('dailyScreen')">Edit training position</button>
+        <button class="primary" onclick="startTrainingGame()">Start Training Game</button>
+        <button class="secondary" onclick="showScreen('megaHubScreen')">Back</button>
+    </div>
+</section>
+
+<section id="openingPracticeScreen" class="screen">
+    <div class="panel">
+        <h2>Opening Practice</h2>
+        <p>Study the first moves of well-known openings. These are practice lines, not guaranteed best moves in every position.</p>
+        <label>Choose an opening</label>
+        <select id="openingLibrary" onchange="renderOpeningLesson()">
+            <option value="italian">Italian Game</option>
+            <option value="ruy">Ruy Lopez</option>
+            <option value="sicilian">Sicilian Defence</option>
+            <option value="queens">Queen's Gambit</option>
+        </select>
+        <div id="openingLesson" class="match-card"></div>
+        <button class="secondary" onclick="saveOpeningLessonProgress()">Save my progress</button>
+        <button class="primary" onclick="startOpeningPracticeGame()">Practise against the bot</button>
+        <p id="openingLessonStatus"></p>
+        <button class="secondary" onclick="showScreen('megaHubScreen')">Back</button>
+    </div>
+</section>
+
+<section id="friendChallengeScreen" class="screen">
+    <div class="panel">
+        <h2>Friend Challenges</h2>
+        <p>Create a private lobby from the standard starting position, or edit a custom position and challenge a friend from there. Share the generated six-character code with your friend.</p>
+        <button class="primary" onclick="showScreen('onlineSetupScreen')">Create a normal private lobby</button>
+        <button class="secondary" onclick="showScreen('dailyScreen')">Edit a custom starting position</button>
+        <button class="primary" onclick="createPrivateLobby(true)">Create lobby from edited position</button>
+        <p id="friendChallengeStatus" aria-live="polite"></p>
+        <button class="secondary" onclick="showScreen('megaHubScreen')">Back</button>
+    </div>
+</section>
+
 <section id="rulesScreen" class="screen">
     <div class="panel">
         <h2>How to Play Mouseslip Chess</h2>
@@ -466,10 +728,9 @@ header{padding:12px}.container{width:96%;margin:14px auto}
                 <span class="clock-turn"></span>
             </div>
         </div>
-        <div id="lastGameResult" class="hidden" aria-live="polite"></div>
         <div id="gameStatus">Your turn</div>
         <div id="boardArea"><div id="board"></div><svg id="arrowLayer"></svg></div>
-        <div class="panel" id="moveListPanel"><h3>Move list</h3><div id="moveList" class="muted">Moves will appear here.</div></div>
+        <div class="panel" id="moveListPanel"><h3>Move list</h3><p id="liveSlipStats" class="muted">Mouseslips this game: 0</p><div id="moveList" class="muted">Moves will appear here.</div></div>
         <div class="row">
             <button class="secondary" id="restartGameButton" onclick="restartGame()">Restart</button>
             <button class="danger" id="resignGameButton" onclick="resignGame()">Resign</button>
@@ -509,11 +770,12 @@ let whiteTime=300,blackTime=300,clockInterval=null,lastMove=null;
 let gameUnlimited=false,isTournamentGame=false;
 let localEnPassant=null;
 let localCastlingRights={whiteKing:true,whiteQueen:true,blackKing:true,blackQueen:true};
-let gameMoves=[],customBoardTheme="classic",customPieceTheme="classic";
-let replayStates=[],replayMoves=[],replayIndex=0,replayMatchId=null;
+let gameMoves=[],customBoardTheme="classic",customPieceTheme="classic",customBackgroundTheme="midnight",customBackgroundUrl="";
+let replayStates=[],replayMoves=[],replayIndex=0,replayMatchId=null,replayStartingSide="white";
 let challengeEditorBoard=null,currentDailyChallenge=null;
 let gameStartTime=0,analysisArrows=[];
 let boardArrows=[],arrowStart=null,lastIntendedMove=null,lastGameResultText="";
+let currentGameStartingPosition=null,currentGameStartingSide="white",suppressMoveListRender=false;
 let gameSoundsEnabled=false,audioContext=null;
 let hallSongMuted=false;
 
@@ -576,6 +838,10 @@ function showScreen(id){
     });
 
     target.classList.add("active");
+    if(id==="dailyScreen"){
+        if(!challengeEditorBoard)resetChallengeEditor();
+        loadDailyChallenge();
+    }
     updateBackButton();
 }
 
@@ -617,6 +883,19 @@ const PIECES={
 K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",
 k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"
 };
+// Original, solid monochrome Staunton-style SVG silhouettes for the Modern set.
+// These are custom shapes inspired by the clean Neo look, not copied chess.com assets.
+function neoPieceSvg(piece){
+    const shapes={
+        p:'<circle cx="50" cy="21" r="12"/><path d="M39 38 Q50 31 61 38 L65 52 Q67 59 73 67 L80 78 L80 87 H20 V78 L27 67 Q33 59 35 52 Z"/>',
+        r:'<path d="M22 13 H38 V26 H44 V13 H56 V26 H62 V13 H78 V39 H70 L75 74 H83 V88 H17 V74 H25 L30 39 H22 Z"/>',
+        n:'<path d="M18 87 V76 Q24 67 30 60 L24 50 Q22 43 29 35 L43 20 Q51 12 64 17 L78 26 L71 34 L61 31 L55 42 Q68 46 73 58 L78 74 L84 87 Z M43 28 Q39 34 45 38 Q51 41 55 35 Q57 29 51 26 Z"/>',
+        b:'<path d="M50 10 Q67 22 64 39 Q62 49 55 55 L69 72 L78 78 V88 H22 V78 L31 72 L45 55 Q38 49 36 39 Q33 22 50 10 Z M47 20 L54 31 L47 42 L54 50 L61 39 Q64 25 50 16 Z"/>',
+        q:'<path d="M17 24 L31 39 L39 17 L50 36 L61 17 L69 39 L83 24 L77 62 L70 73 H30 L23 62 Z M18 77 H82 V89 H18 Z"/><circle cx="18" cy="19" r="6"/><circle cx="39" cy="13" r="6"/><circle cx="50" cy="8" r="6"/><circle cx="61" cy="13" r="6"/><circle cx="82" cy="19" r="6"/>',
+        k:'<path d="M45 5 H55 V20 H68 V30 H55 V39 Q57 48 66 57 L75 72 L83 78 V89 H17 V78 L25 72 L34 57 Q43 48 45 39 V30 H32 V20 H45 Z M39 61 H61 L68 75 H32 Z"/>'
+    };
+    return '<svg class="neo-piece-art" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+(shapes[String(piece||"").toLowerCase()]||"")+'</svg>';
+}
 const FILES="abcdefgh";
 
 function api(url,options={}){
@@ -732,11 +1011,35 @@ async function searchPlayers(){
         `).join("")||"<p>No players found.</p>";
     }catch(error){results.textContent=error.message}
 }
+async function loadCustomization(){
+    if(!currentUser)return;
+    try{
+        const data=await api("/api/player/customization");
+        const saved=data.customization||{};
+        customBoardTheme=saved.board_theme||"classic";
+        customPieceTheme=saved.piece_theme||"classic";
+        customBackgroundTheme=saved.background_theme||"midnight";
+        customBackgroundUrl=saved.background_url||"";
+        const boardSelect=document.getElementById("boardTheme");
+        const pieceSelect=document.getElementById("pieceTheme");
+        const backgroundSelect=document.getElementById("backgroundTheme");
+        const backgroundUrl=document.getElementById("backgroundImageUrl");
+        if(boardSelect)boardSelect.value=customBoardTheme;
+        if(pieceSelect)pieceSelect.value=customPieceTheme;
+        if(backgroundSelect)backgroundSelect.value=customBackgroundTheme;
+        if(backgroundUrl)backgroundUrl.value=customBackgroundUrl;
+        applyBackgroundTheme();
+        renderBoard();
+    }catch(error){
+        console.warn("Could not load saved board customisation:",error);
+    }
+}
 async function loadAccount(){
     try{
         const data=await api("/api/me");
         currentUser=data.player||data.user||null;
         updateAccountUI();
+        if(currentUser)await loadCustomization();
     }catch(_){currentUser=null;updateAccountUI()}
 }
 function updateAccountUI(){
@@ -759,7 +1062,7 @@ async function login(){
     const password=document.getElementById("loginPassword").value;
     try{
         const data=await api("/api/login",{method:"POST",body:JSON.stringify({username,password})});
-        currentUser=data.player||data.user;updateAccountUI();socket.emit("register_presence");
+        currentUser=data.player||data.user;updateAccountUI();await loadCustomization();socket.emit("register_presence");
         showMessage("accountMessage","Logged in successfully.");
     }catch(error){showMessage("accountMessage",error.message,true)}
 }
@@ -768,7 +1071,7 @@ async function register(){
     const password=document.getElementById("registerPassword").value;
     try{
         const data=await api("/api/register",{method:"POST",body:JSON.stringify({username,password})});
-        currentUser=data.player||data.user;updateAccountUI();socket.emit("register_presence");
+        currentUser=data.player||data.user;updateAccountUI();await loadCustomization();socket.emit("register_presence");
         showMessage("accountMessage","Account created successfully.");
     }catch(error){showMessage("accountMessage",error.message,true)}
 }
@@ -817,55 +1120,83 @@ async function loadSeasonalLeaderboard(){
     }catch(error){container.textContent=error.message}
 }
 
+function mouseslipRankTitle(rating){
+    const value=Number(rating)||0;
+    if(value>=2000)return "Mouseslip Grandmaster";
+    if(value>=1800)return "Mouseslip Master";
+    if(value>=1600)return "Mouseslip Expert";
+    if(value>=1400)return "Mouseslip Competitor";
+    if(value>=1200)return "Mouseslip Challenger";
+    return "Mouseslip Rookie";
+}
+
 // PUBLIC PLAYER PROFILES
 async function viewPublicProfile(username){
     try{
         const data=await api("/api/profile/"+encodeURIComponent(username));
         const player=data.profile||data.player||{},stats=data.stats||player.stats||{};
         document.getElementById("publicProfileTitle").textContent=player.username||username;
-        document.getElementById("publicProfileDetails").innerHTML=avatarMarkup(player.avatar,64)+" <span>Rating: "+Number(player.rating||0)+" · Global rank: "+(player.rank||"—")+" · 🔥 "+Number(player.daily_streak||0)+" day streak</span>";
+        const rankTitle=mouseslipRankTitle(player.rating);
+        document.getElementById("publicProfileDetails").innerHTML=avatarMarkup(player.avatar,64)+" <span>Rating: "+Number(player.rating||0)+" · "+escapeHTML(rankTitle)+" · Global rank: "+(player.rank||"—")+" · 🔥 "+Number(player.daily_streak||0)+" day streak</span>";
         const fields=[
             ["Games played",stats.games_played||0],["Wins",stats.wins||0],
             ["Losses",stats.losses||0],["Current win streak",stats.current_win_streak||0],
             ["Longest win streak",stats.longest_win_streak||0],
             ["Mouseslips",stats.mouseslips||0],["Normal moves",stats.normal_moves||0],
-            ["Slipped captures",stats.slipped_captures||0]
+            ["Slipped captures",stats.slipped_captures||0],
+            ["Bot games",stats.bot_games||0],["Overall win rate",(stats.win_rate||0)+"%"],
+            ["Best reported Survival run",stats.survival_best_round||0],
+            ["Puzzle streak",stats.puzzle_current_streak||0],["Longest puzzle streak",stats.puzzle_longest_streak||0]
         ];
+        Object.entries(stats.bot_win_rates||{}).forEach(([difficulty,row])=>{
+            fields.push(["Bot difficulty "+difficulty+" win rate",row.win_rate+"% ("+row.wins+"/"+row.games+")"]);
+        });
         document.getElementById("publicProfileStats").innerHTML=fields.map(([label,value])=>`
             <div class="stat-card">${escapeHTML(label)}<strong>${escapeHTML(value)}</strong></div>
         `).join("");
+        const titleNames=(data.achievements||[]).map(item=>item.name||item.achievement_name).filter(Boolean);
+        document.getElementById("publicProfileTitles").innerHTML=`<div class="badge-card"><strong>${escapeHTML(rankTitle)}</strong><small>Rating rank</small></div>`+titleNames.map(name=>`<div class="badge-card"><strong>${escapeHTML(name)}</strong></div>`).join("");
         document.getElementById("publicProfileAchievements").innerHTML=(data.achievements||[]).map(item=>`
             <div class="badge-card"><strong>${escapeHTML(item.name||item.achievement_name||"Achievement")}</strong></div>
         `).join("")||"<p>No achievements yet.</p>";
-        document.getElementById("publicProfileHistory").innerHTML=(data.history||[]).slice(0,20).map(match=>`
+        const onlineHistory=(data.history||[]).slice(0,20).map(match=>`
             <div class="match-card"><strong>${escapeHTML(match.winner_side||"Unknown")} won</strong>
-            <small>${escapeHTML(match.created_at||"")}</small>
+            <small>${escapeHTML(match.created_at||"")} · Online game</small>
             ${match.match_id?`<button class="secondary" onclick="viewReplay('${escapeHTML(match.match_id)}')">View Replay</button>`:""}</div>
-        `).join("")||"<p>No completed games yet.</p>";
+        `).join("");
+        const botHistory=(data.bot_history||[]).slice(0,20).map(match=>`
+            <div class="match-card"><strong>${match.won?"Won":"Lost"} · ${escapeHTML(match.game_mode||"Bot")} game</strong>
+            <small>Difficulty ${match.bot_difficulty} · ${match.mouseslips||0} mouseslip(s) · ${escapeHTML(match.created_at||"")}</small></div>
+        `).join("");
+        document.getElementById("publicProfileHistory").innerHTML=onlineHistory+botHistory||"<p>No completed games yet.</p>";
         showScreen("publicProfileScreen");
     }catch(error){alert("Could not load profile: "+error.message)}
 }
 
 // BOT GAME
-function startBotGame(){
+function startBotGame(forSurvival=false){
+    if(!forSurvival)survivalActive=false;
     clearBoardArrows();
     if(!currentUser){showScreen("accountScreen");showMessage("accountMessage","Log in before playing.");return}
     botGeneration++;botThinking=false;
-    lastIntendedMove=null;gameMode="bot";gameUnlimited=false;isTournamentGame=false;
-    botDifficulty=Number(document.getElementById("botDifficulty").value);
+    lastIntendedMove=null;gameMode=survivalActive?"survival":"bot";gameUnlimited=false;isTournamentGame=false;
+    if(!forSurvival)botDifficulty=Number(document.getElementById("botDifficulty").value);
     botColor=document.getElementById("botColor").value;
     botTime=Number(document.getElementById("botSeconds").value);
     botIncrement=Number(document.getElementById("botIncrement").value);
     if(botColor==="random")botColor=Math.random()<.5?"white":"black";
-    myColor=botColor;board=initialBoard();currentTurn="white";gameOver=false;
+    myColor=botColor;board=customStartingPosition?customStartingPosition.map(row=>row.slice()):initialBoard();currentTurn=customStartingSide||"white";gameOver=false;
+    currentGameStartingPosition=copyBoard(board);currentGameStartingSide=currentTurn;
+    const usingCustomPosition=!!customStartingPosition;customStartingPosition=null;customStartingSide="white";
     selectedSquare=null;legalSquares=[];lastMove=null;gameMoves=[];renderMoveList();
-    localEnPassant=null;localCastlingRights={whiteKing:true,whiteQueen:true,blackKing:true,blackQueen:true};
+    localEnPassant=null;localCastlingRights=usingCustomPosition?{whiteKing:false,whiteQueen:false,blackKing:false,blackQueen:false}:{whiteKing:true,whiteQueen:true,blackKing:true,blackQueen:true};
     whiteTime=botTime;blackTime=botTime;gameStartTime=Date.now();
     document.getElementById("gameTitle").textContent="Play Against Bot";
     document.getElementById("gameOpponent").textContent="Bot — Difficulty "+botDifficulty;
-    restoreLastGameResult();
+    lastGameResultText="";
+    const status=document.getElementById("gameStatus");if(status)status.textContent=currentTurn===myColor?"Your turn":"Bot is thinking...";
     showScreen("gameScreen");renderBoard();startClock();
-    if(botColor==="black")setTimeout(botMove,500);
+    if(currentTurn!==myColor)setTimeout(botMove,500);
 }
 
 // CHESS RULE HELPERS
@@ -936,11 +1267,47 @@ function getLegalMoves(r,c){
     return moves;
 }
 
+function buildLocalDestinationEligibility(start,intended,allDestinations,eligibleDestinations,position,enPassant){
+    const [sr,sc]=start;
+    const [ir,ic]=intended;
+    const piece=position[sr][sc];
+    const type=String(piece||"").toLowerCase();
+    const eligibleKeys=new Set((eligibleDestinations||[]).map(([r,c])=>r+","+c));
+    const intendedKey=ir+","+ic;
+    const all=(allDestinations||[]).map(([r,c])=>{
+        const key=r+","+c;
+        const isIntended=key===intendedKey;
+        const isEligible=eligibleKeys.has(key);
+        const target=position[r][c];
+        const isEnPassant=type==="p"&&enPassant&&r===enPassant[0]&&c===enPassant[1]&&sc!==c&&target===".";
+        const isCapture=target!=="."&&colorOf(target)!==colorOf(piece)||isEnPassant;
+        let reason;
+        if(isIntended){
+            reason="Intended destination: this is the square the player selected.";
+        }else if(isEligible){
+            reason=type==="n"
+                ?"Eligible: the knight move continues in the permitted forward rank direction."
+                :"Eligible: this legal destination is within one square of the intended destination.";
+            if(isCapture)reason+=" This alternative is also a legal capture.";
+        }else{
+            reason=type==="n"
+                ?"Excluded by the knight exception: it moves behind the piece or does not continue in the intended rank direction."
+                :"Excluded: this legal destination is more than one square away from the intended destination.";
+        }
+        if(isCapture&&!isEligible&&!isIntended)reason+=" It is a legal capture, but it is outside the Mouseslip eligibility rule.";
+        return {square:squareName(r,c),status:isIntended?"intended":isEligible?"eligible":"excluded",reason,capture:isCapture};
+    });
+    const eligible=all.filter(item=>item.status==="eligible").map(item=>item.square);
+    const excluded=all.filter(item=>item.status==="excluded").map(item=>({square:item.square,reason:item.reason}));
+    return {all,eligible,excluded};
+}
+
 function applyLocalMove(start,end,promotion="q"){
     const [r,c]=start,[nr,nc]=end,piece=board[r][c];
     if(!piece||piece===".")return;
     const type=piece.toLowerCase(),color=colorOf(piece);
-    let captured=board[nr][nc];
+    const positionBeforeMove=copyBoard(board);
+    let captured=board[nr][nc],promotedTo=null;
     const oldEnPassant=localEnPassant;
     localEnPassant=null;
     board[r][c]=".";
@@ -967,14 +1334,31 @@ function applyLocalMove(start,end,promotion="q"){
     if(nr===0&&nc===0)localCastlingRights.blackQueen=false;
     if(nr===0&&nc===7)localCastlingRights.blackKing=false;
     if(type==="p"&&(nr===0||nr===7)){
-        const chosen=promotion||"q";
+        const chosen=promotion||"q";promotedTo=chosen;
         board[nr][nc]=color==="white"?chosen.toUpperCase():chosen.toLowerCase();
     }else board[nr][nc]=piece;
     lastMove={from:start,to:end};
     const intendedSquare=window.lastIntendedSquare||squareName(nr,nc);
-    gameMoves.push({from:squareName(r,c),to:squareName(nr,nc),piece,captured,intended_to:intendedSquare,slipped:intendedSquare!==squareName(nr,nc)});
-    window.lastIntendedSquare=null;
-    renderMoveList();
+    const slipDetails=window.lastSlipDetails||{eligible:[],all:[]};
+    const eligibility=buildLocalDestinationEligibility(
+        start,[Number(intendedSquare[1])?8-Number(intendedSquare[1]):nr,"abcdefgh".indexOf(intendedSquare[0])],
+        slipDetails.all||[],slipDetails.eligible||[],positionBeforeMove,oldEnPassant
+    );
+    const eligibleNames=eligibility.eligible;
+    const excludedNames=eligibility.excluded.map(item=>item.square);
+    const destinationEligibility=eligibility.all;
+    gameMoves.push({
+        from:squareName(r,c),to:squareName(nr,nc),piece,color,captured,captured_piece:captured,
+        promotion:promotedTo,fen_board:copyBoard(board),
+        intended_to:intendedSquare,slipped:intendedSquare!==squareName(nr,nc),
+        eligible_destinations:eligibleNames,
+        excluded_destinations:excludedNames.map(square=>({square,reason:type==="n"?"Knight exception: this square goes behind the piece or does not continue in the intended rank direction.":"This legal square is more than one square away from the intended destination."})),
+        destination_eligibility:destinationEligibility,
+        slip_probability:eligibleNames.length?1/eligibleNames.length:0,
+        slip_explanation:eligibleNames.length?eligibleNames.length+" eligible alternative destination(s); each had a "+(100/eligibleNames.length).toFixed(1)+"% chance.":"No eligible alternative existed; the intended square was used."
+    });
+    window.lastIntendedSquare=null;window.lastSlipDetails=null;
+    if(!suppressMoveListRender)renderMoveList();
     return captured;
 }
 function squareName(r,c){return FILES[c]+(8-r)}
@@ -990,20 +1374,23 @@ function slipPromotion(intended="q"){
 function randomPromotion(){return slipPromotion(["q","r","b","n"][Math.floor(Math.random()*4)])}
 
 // MOUSESLIP
-function chooseSlip(start,intended,destinations,slipChance=1){
-    if(!destinations.length)return intended;
-    // The optional chance is used only for the bot; human moves keep the normal rule.
-    if(Math.random()>=slipChance)return intended;
+function eligibleSlipDestinations(start,intended,destinations){
     const piece=board[start[0]][start[1]],isKnight=piece.toLowerCase()==="n";
     let alternatives=destinations.filter(move=>
         (move[0]!==intended[0]||move[1]!==intended[1])&&
-        (isKnight||
-            (Math.abs(move[0]-intended[0])<=1&&Math.abs(move[1]-intended[1])<=1))
+        (isKnight||(Math.abs(move[0]-intended[0])<=1&&Math.abs(move[1]-intended[1])<=1))
     );
     if(isKnight){
         const intendedDirection=Math.sign(intended[0]-start[0]);
         alternatives=alternatives.filter(move=>Math.sign(move[0]-start[0])===intendedDirection);
     }
+    return alternatives;
+}
+function chooseSlip(start,intended,destinations,slipChance=1){
+    if(!destinations.length)return intended;
+    // The optional chance is used only for the bot; human moves keep the normal rule.
+    if(Math.random()>=slipChance)return intended;
+    const alternatives=eligibleSlipDestinations(start,intended,destinations);
     if(!alternatives.length)return intended;
     // Mouseslip is guaranteed whenever an eligible alternative exists.
     return alternatives[Math.floor(Math.random()*alternatives.length)];
@@ -1041,7 +1428,8 @@ function renderBoard(){
             if(piece!=="."){
                 const pieceElement=document.createElement("span");
                 pieceElement.className="piece "+(colorOf(piece)==="white"?"white-piece":"black-piece")+" "+(customPieceTheme||"classic");
-                pieceElement.textContent=customPieceTheme==="simple"?piece.toUpperCase():(PIECES[piece]||piece);
+                if(customPieceTheme==="modern")pieceElement.innerHTML=neoPieceSvg(piece);
+                else pieceElement.textContent=customPieceTheme==="simple"?piece.toUpperCase():(PIECES[piece]||piece);
                 square.appendChild(pieceElement);
             }
             square.addEventListener("click",()=>handleSquareClick(r,c));
@@ -1051,13 +1439,22 @@ function renderBoard(){
     applyBoardTheme();
     renderBoardArrows();
 }
+function applyBackgroundTheme(){
+    const backgrounds={midnight:"#10131c",slate:"#18212d",forest:"#14241d",sand:"#2b241b",violet:"#201a2d"};
+    document.body.style.backgroundColor=backgrounds[customBackgroundTheme]||backgrounds.midnight;
+    document.body.style.backgroundImage=customBackgroundUrl?"url("+JSON.stringify(customBackgroundUrl)+")":"none";
+    document.body.style.backgroundSize="cover";
+    document.body.style.backgroundAttachment="fixed";
+}
 function applyBoardTheme(){
     const themes={
         classic:["#e8edf5","#7795b5"],blue:["#dceaff","#5486bd"],
         green:["#e5efda","#82a66c"],purple:["#eee2fa","#9576b4"],
-        dark:["#b3b3b3","#565656"]
+        dark:["#b3b3b3","#565656"],wood:["#f0d9b5","#b58863"],
+        red:["#f4d7d7","#a85b5b"],teal:["#d7eeee","#4f9696"],marble:["#eeeeee","#888888"]
     };
     const theme=themes[customBoardTheme]||themes.classic;
+    // Apply the selected palette to both the live board and replay boards.
     document.querySelectorAll(".square").forEach(square=>{
         square.style.backgroundColor=square.classList.contains("light")?theme[0]:theme[1];
     });
@@ -1144,11 +1541,12 @@ function clearBoardArrows(){
 installBoardArrowControls();
 
 // PLAYER INPUT
-function handleSquareClick(r,c){
+let moveAnimationPending=false;
+async function handleSquareClick(r,c){
     clearBoardArrows();
-    if(gameOver||gameMode==="spectator")return;
+    if(moveAnimationPending||gameOver||gameMode==="spectator")return;
     const piece=board[r][c];
-    if((gameMode==="online"||gameMode==="bot"||gameMode==="dailyChallenge")&&currentTurn!==myColor)return;
+    if((gameMode==="online"||gameMode==="bot"||gameMode==="dailyChallenge"||gameMode==="survival"||gameMode==="puzzle")&&currentTurn!==myColor)return;
     if(!selectedSquare){
         if(piece!=="."&&colorOf(piece)===currentTurn){
             selectedSquare=[r,c];legalSquares=getLegalMoves(r,c);renderBoard();
@@ -1167,25 +1565,50 @@ function handleSquareClick(r,c){
         renderBoard();return;
     }
     const start=selectedSquare;
+    moveAnimationPending=true;
+    const preview=document.querySelector('.square[data-r="'+r+'"][data-c="'+c+'"]');
+    if(preview)preview.classList.add("intended-preview");
+    await new Promise(resolve=>setTimeout(resolve,320));
+    if(preview)preview.classList.remove("intended-preview");
+    if(gameOver){moveAnimationPending=false;return}
+    const eligible=eligibleSlipDestinations(start,intended,legalSquares);
+    const allDestinations=legalSquares.map(move=>move.slice());
     const slipped=chooseSlip(start,intended,legalSquares);
     selectedSquare=null;legalSquares=[];
     window.lastIntendedSquare=squareName(intended[0],intended[1]);
+    window.lastSlipDetails={eligible,all:allDestinations};
+    if(gameMode==="puzzle"){
+        await submitMegaPuzzleMove(start,intended,slipped);
+        window.lastIntendedSquare=null;window.lastSlipDetails=null;
+        return;
+    }
     if(gameMode==="online"){
-        const promotion=board[start[0]][start[1]].toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)?requestedPromotion():"q";
+        // Send the intended move only. The server chooses the actual random
+        // mouseslip destination and records its seed for an identical replay.
+        const promotion=board[start[0]][start[1]].toLowerCase()==="p"&&(intended[0]===0||intended[0]===7)?requestedPromotion():"q";
         socket.emit("online_move",{
             from:squareName(start[0],start[1]),
-            to:squareName(slipped[0],slipped[1]),
+            to:squareName(intended[0],intended[1]),
             intended_to:squareName(intended[0],intended[1]),
             promotion
         });
+        window.lastIntendedSquare=null;window.lastSlipDetails=null;
+        moveAnimationPending=false;
         return;
     }
     const movingColor=currentTurn;
+    const movingPiece=board[start[0]][start[1]];
     lastIntendedMove=null;
-    const promotion=board[start[0]][start[1]].toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)?slipPromotion(requestedPromotion()):"q";
+    const promotion=movingPiece.toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)?slipPromotion(requestedPromotion()):"q";
     const captured=applyLocalMove(start,slipped,promotion);
-    playGameSound(slipped[0]!==intended[0]||slipped[1]!==intended[1]?"slip":captured&&captured!=="."?"capture":"move");
+    playMoveSounds({
+        slipped:slipped[0]!==intended[0]||slipped[1]!==intended[1],
+        captured:!!(captured&&captured!=="."),
+        is_castle:movingPiece.toLowerCase()==="k"&&Math.abs(slipped[1]-start[1])===2,
+        promotion:movingPiece.toLowerCase()==="p"&&(slipped[0]===0||slipped[0]===7)
+    });
     currentTurn=movingColor==="white"?"black":"white";
+    moveAnimationPending=false;
     if(movingColor===myColor&&botIncrement){
         if(movingColor==="white")whiteTime+=botIncrement;else blackTime+=botIncrement;
     }
@@ -1282,50 +1705,85 @@ function evaluateBotPosition(){
     }
     return score;
 }
-function searchBotPosition(depth,alpha,beta){
+function botMoveOutcomes(move){
+    const destinations=getLegalMoves(move.from[0],move.from[1]);
+    const piece=board[move.from[0]][move.from[1]];
+    const alternatives=eligibleSlipDestinations(move.from,move.to,destinations);
+    const actualDestinations=alternatives.length?alternatives:[move.to];
+    const outcomes=[];
+    for(const destination of actualDestinations){
+        const promotes=piece.toLowerCase()==="p"&&(destination[0]===0||destination[0]===7);
+        // A promotion request can slip to any of the other three piece types.
+        const promotions=promotes?["r","b","n"]:["q"];
+        for(const promotion of promotions)outcomes.push({to:destination,promotion});
+    }
+    return outcomes;
+}
+function withBotPosition(callback){
+    const saved={
+        board:copyBoard(board),turn:currentTurn,ep:localEnPassant,
+        rights:{...localCastlingRights},lastMove:lastMove,
+        moveCount:gameMoves.length,intended:window.lastIntendedSquare,
+        slipDetails:window.lastSlipDetails,suppress:suppressMoveListRender
+    };
+    try{suppressMoveListRender=true;return callback()}
+    finally{
+        board=saved.board;currentTurn=saved.turn;localEnPassant=saved.ep;
+        localCastlingRights=saved.rights;lastMove=saved.lastMove;
+        gameMoves.length=saved.moveCount;
+        window.lastIntendedSquare=saved.intended;
+        window.lastSlipDetails=saved.slipDetails;
+        suppressMoveListRender=saved.suppress;
+    }
+}
+function scoreBotIntendedMove(move,depth){
+    const movingSide=currentTurn;
+    const outcomes=botMoveOutcomes(move);
+    if(!outcomes.length)return evaluateBotPosition();
+    let total=0;
+    for(const outcome of outcomes){
+        const score=withBotPosition(()=>{
+            window.lastIntendedSquare=squareName(move.to[0],move.to[1]);
+            const all=getLegalMoves(move.from[0],move.from[1]);
+            const eligible=eligibleSlipDestinations(move.from,move.to,all);
+            window.lastSlipDetails={all,eligible};
+            applyLocalMove(move.from,outcome.to,outcome.promotion);
+            currentTurn=movingSide==="white"?"black":"white";
+            return depth>0?searchBotPosition(depth-1):evaluateBotPosition();
+        });
+        total+=score;
+    }
+    // Every eligible destination is equally likely under the current rules.
+    return total/outcomes.length;
+}
+function searchBotPosition(depth){
     if(depth<=0)return evaluateBotPosition();
     const movingSide=currentTurn,moves=allMovesFor(currentTurn);
     if(!moves.length)return evaluateBotPosition();
     const maximizing=movingSide==="white";
     let best=maximizing?-Infinity:Infinity;
     for(const move of moves){
-        const savedBoard=copyBoard(board),savedEp=localEnPassant;
-        const savedRights={...localCastlingRights},savedLastMove=lastMove;
-        const savedMoveCount=gameMoves.length,savedIntended=window.lastIntendedSquare;
-        applyLocalMove(move.from,move.to,"q");
-        currentTurn=movingSide==="white"?"black":"white";
-        const score=searchBotPosition(depth-1,alpha,beta);
-        currentTurn=movingSide;board=savedBoard;localEnPassant=savedEp;
-        localCastlingRights=savedRights;lastMove=savedLastMove;
-        gameMoves.length=savedMoveCount;window.lastIntendedSquare=savedIntended;
-        if(maximizing){best=Math.max(best,score);alpha=Math.max(alpha,best)}
-        else{best=Math.min(best,score);beta=Math.min(beta,best)}
-        if(beta<=alpha)break;
+        const score=scoreBotIntendedMove(move,depth-1);
+        if(maximizing)best=Math.max(best,score);
+        else best=Math.min(best,score);
     }
     return best;
 }
 function chooseBotMove(){
     const moves=allMovesFor(currentTurn);
     if(!moves.length)return null;
-    const depthByLevel={1:0,2:1,3:2,4:3};
+    // Search expected outcomes, not the idealised intended move. The two
+    // strongest tiers search one opponent reply as well as the bot's own slips.
+    const depthByLevel={1:0,2:1,3:1,4:2,5:2,6:2};
     const depth=depthByLevel[Number(botDifficulty)]??1;
     if(depth===0)return moves[Math.floor(Math.random()*moves.length)];
     const maximizing=currentTurn==="white";
     let bestScore=maximizing?-Infinity:Infinity,bestMoves=[];
     for(const move of moves){
-        const movingSide=currentTurn;
-        const savedBoard=copyBoard(board),savedEp=localEnPassant;
-        const savedRights={...localCastlingRights},savedLastMove=lastMove;
-        const savedMoveCount=gameMoves.length,savedIntended=window.lastIntendedSquare;
-        applyLocalMove(move.from,move.to,"q");
-        currentTurn=movingSide==="white"?"black":"white";
-        const score=searchBotPosition(depth-1,-Infinity,Infinity);
-        currentTurn=movingSide;board=savedBoard;localEnPassant=savedEp;
-        localCastlingRights=savedRights;lastMove=savedLastMove;
-        gameMoves.length=savedMoveCount;window.lastIntendedSquare=savedIntended;
+        const score=scoreBotIntendedMove(move,depth);
         const better=maximizing?score>bestScore:score<bestScore;
         if(better){bestScore=score;bestMoves=[move]}
-        else if(score===bestScore)bestMoves.push(move);
+        else if(Math.abs(score-bestScore)<0.000001)bestMoves.push(move);
     }
     return bestMoves[Math.floor(Math.random()*bestMoves.length)]||moves[0];
 }
@@ -1367,10 +1825,16 @@ function getStockfishWorker(){
                 worker.postMessage("isready");
             }else if(line==="readyok"&&!ready){
                 ready=true;clearTimeout(startupTimer);resolve(worker);
+            }else if(line.startsWith("info ")&&stockfishPending&&stockfishPending.withScore){
+                const multipv=line.match(/\bmultipv (\d+)/);
+                const score=line.match(/\bscore (cp|mate) (-?\d+)\b/);
+                if((!multipv||Number(multipv[1])===1)&&score&&!/\b(lowerbound|upperbound)\b/.test(line)){
+                    stockfishPending.score={type:score[1],value:Number(score[2])};
+                }
             }else if(line.startsWith("bestmove ")&&stockfishPending){
                 const pending=stockfishPending;stockfishPending=null;
                 const move=line.split(" ")[1];
-                pending.resolve(move==="(none)"?null:move);
+                pending.resolve(pending.withScore?{move:move==="(none)"?null:move,score:pending.score}:move==="(none)"?null:move);
             }
         };
         worker.onerror=event=>{
@@ -1400,8 +1864,11 @@ async function requestStockfishMove(){
         1:{skill:0,depth:4},
         2:{skill:5,depth:8},
         3:{skill:12,depth:13},
-        4:{skill:20,depth:20}
+        4:{skill:20,depth:20},
+        5:{skill:20,depth:22},
+        6:{skill:20,depth:24}
     }[Number(botDifficulty)]||{skill:5,depth:8};
+    worker.postMessage("setoption name UCI_LimitStrength value false");
     worker.postMessage("setoption name Skill Level value "+settings.skill);
     worker.postMessage("position fen "+boardToStockfishFEN());
     return new Promise((resolve,reject)=>{
@@ -1450,8 +1917,97 @@ async function chooseStockfishBotMove(){
         return null;
     }
 }
+async function requestStockfishEvaluation(fen,depth,elo=null){
+    const worker=await getStockfishWorker();
+    worker.postMessage("setoption name UCI_LimitStrength value "+(elo?"true":"false"));
+    if(elo)worker.postMessage("setoption name UCI_Elo value "+elo);
+    worker.postMessage("setoption name Skill Level value 20");
+    worker.postMessage("position fen "+fen);
+    return new Promise((resolve,reject)=>{
+        if(stockfishPending){reject(new Error("Stockfish is already thinking."));return;}
+        stockfishPending={resolve,reject,withScore:true,score:null};
+        worker.postMessage("go depth "+depth);
+    });
+}
+function simulateSlipPosition(move,destination){
+    const saved={
+        board:copyBoard(board),turn:currentTurn,ep:localEnPassant,
+        rights:{...localCastlingRights},lastMove:lastMove?{from:lastMove.from.slice(),to:lastMove.to.slice()}:null,
+        moveCount:gameMoves.length,intended:window.lastIntendedSquare,slip:window.lastSlipDetails
+    };
+    const movingColor=currentTurn;
+    window.lastIntendedSquare=squareName(move.to[0],move.to[1]);
+    window.lastSlipDetails={eligible:[],all:[]};
+    const captured=applyLocalMove(move.from,destination,"q");
+    currentTurn=movingColor==="white"?"black":"white";
+    const fen=boardToStockfishFEN();
+    const opponentMoves=allMovesFor(currentTurn);
+    const movingMoves=allMovesFor(movingColor);
+    let enemyKing=null;
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+        if(board[r][c]!=="."&&colorOf(board[r][c])!==movingColor&&board[r][c].toLowerCase()==="k")enemyKing=[r,c];
+    }
+    const givesCheck=!!enemyKing&&movingMoves.some(candidate=>candidate.to[0]===enemyKing[0]&&candidate.to[1]===enemyKing[1]);
+    const movedPiece=board[destination[0]][destination[1]];
+    const values={p:100,n:320,b:330,r:500,q:900,k:20000};
+    const movedValue=values[(movedPiece||"q").toLowerCase()]||0;
+    const lowerValueAttackers=opponentMoves.filter(candidate=>
+        candidate.to[0]===destination[0]&&candidate.to[1]===destination[1]&&
+        (values[(board[candidate.from[0]][candidate.from[1]]||"q").toLowerCase()]||0)<movedValue
+    );
+    const staticScore=evaluateBotPosition()*(movingColor==="white"?1:-1);
+    board=saved.board;currentTurn=saved.turn;localEnPassant=saved.ep;
+    localCastlingRights=saved.rights;lastMove=saved.lastMove;
+    gameMoves.length=saved.moveCount;
+    window.lastIntendedSquare=saved.intended;window.lastSlipDetails=saved.slip;
+    renderMoveList();
+    return {fen,captured,givesCheck,lowerValueAttackers,staticScore};
+}
+function randomSlipChoice(candidates){
+    return candidates[Math.floor(Math.random()*candidates.length)];
+}
+async function chooseBotSlipDestination(move,alternatives){
+    if(!alternatives.length)return move.to;
+    const level=Number(botDifficulty);
+    // Easy (about 500 Elo): tunnel vision for captures/checks; ignores defenders.
+    if(level<=1){
+        const priority=[];
+        for(const square of alternatives){
+            const position=simulateSlipPosition(move,square);
+            if((position.captured&&position.captured!==".")||position.givesCheck)priority.push(square);
+        }
+        return randomSlipChoice(priority.length?priority:alternatives);
+    }
+    // Normal (about 1500 Elo): avoid a lower-value piece winning the moved piece when possible.
+    if(level===2){
+        const safe=alternatives.filter(square=>simulateSlipPosition(move,square).lowerValueAttackers.length===0);
+        return randomSlipChoice(safe.length?safe:alternatives);
+    }
+    // Hard: quick engine evaluation. Expert and higher: full-strength, deeper evaluation of every slip square.
+    const depth=level===3?6:(level===4?10:(level===5?12:14));
+    let bestSquare=alternatives[0],bestScore=-Infinity;
+    for(const square of alternatives){
+        const position=simulateSlipPosition(move,square);
+        let score=position.staticScore;
+        try{
+            const result=await requestStockfishEvaluation(position.fen,depth,level===3?2000:null);
+            if(result&&result.score){
+                if(result.score.type==="mate"){
+                    score=result.score.value>0?-100000+Math.abs(result.score.value):100000-Math.abs(result.score.value);
+                }else{
+                    // Stockfish reports the score from the next side-to-move's perspective.
+                    score=-result.score.value;
+                }
+            }
+        }catch(error){
+            console.warn("Stockfish slip evaluation failed; using the local position score.",error);
+        }
+        if(score>bestScore){bestScore=score;bestSquare=square;}
+    }
+    return bestSquare;
+}
 async function botMove(){
-    if(gameOver||(gameMode!=="bot"&&gameMode!=="dailyChallenge")||currentTurn===myColor||botThinking)return;
+    if(gameOver||(gameMode!=="bot"&&gameMode!=="dailyChallenge"&&gameMode!=="survival")||currentTurn===myColor||botThinking)return;
     botThinking=true;
     const generation=botGeneration,startedAt=gameStartTime,mode=gameMode,turn=currentTurn;
     try{
@@ -1460,7 +2016,7 @@ async function botMove(){
         if(generation!==botGeneration||startedAt!==gameStartTime||mode!==gameMode||turn!==currentTurn||gameOver)return;
         if(!move){
             const botStatus=document.getElementById("gameStatus")?.textContent||"";
-            if((mode==="bot"||mode==="dailyChallenge")&&(botStatus.startsWith("Stockfish could not")||botStatus.startsWith("Stockfish error:"))){
+            if((mode==="bot"||mode==="dailyChallenge"||mode==="survival")&&(botStatus.startsWith("Stockfish could not")||botStatus.startsWith("Stockfish error:"))){
                 // A failed engine request is not a chess result. Pause instead of awarding a false win.
                 gameOver=true;stopClock();return;
             }
@@ -1469,13 +2025,15 @@ async function botMove(){
             return;
         }
         const destinations=getLegalMoves(move.from[0],move.from[1]);
-        const botSlipChance=Number(botDifficulty)===3?0.60:Number(botDifficulty)===4?0.50:1;
+        const alternatives=eligibleSlipDestinations(move.from,move.to,destinations);
         const isKingCapture=board[move.to[0]][move.to[1]].toLowerCase()==="k";
-        // Never let a Mouseslip turn an immediate winning king capture into a different move.
-        const destination=isKingCapture?move.to:chooseSlip(move.from,move.to,destinations,botSlipChance);
+        // Brain one selects the intended move. Brain two can only choose an eligible slip square.
+        const destination=isKingCapture?move.to:(alternatives.length?await chooseBotSlipDestination(move,alternatives):move.to);
+        if(generation!==botGeneration||startedAt!==gameStartTime||mode!==gameMode||turn!==currentTurn||gameOver)return;
         const movingColor=currentTurn;
         lastIntendedMove=null;
         window.lastIntendedSquare=squareName(move.to[0],move.to[1]);
+        window.lastSlipDetails={eligible:alternatives,all:destinations};
         const captured=applyLocalMove(move.from,destination,randomPromotion());
         if(movingColor!==myColor&&(destination[0]!==move.to[0]||destination[1]!==move.to[1])){
             lastIntendedMove={from:move.from,to:move.to};
@@ -1517,7 +2075,6 @@ function endLocalGame(winner,reason){
         const achieved=result===currentDailyChallenge.goal;
         lastGameResultText=(achieved?"Challenge achieved! ":"Challenge finished. ")+ "Result: "+result+" — "+reason;
         document.getElementById("gameStatus").textContent=lastGameResultText;
-        showLastGameResult();
         if(achieved){
             api("/api/daily-challenge/complete",{method:"POST",body:JSON.stringify({})})
                 .then(()=>showMessage("dailyMessage","Challenge completed!"))
@@ -1527,19 +2084,37 @@ function endLocalGame(winner,reason){
         }
         return;
     }
+    if(["bot","dailyChallenge"].includes(gameMode)){
+        const playerMoves=gameMoves.filter(move=>move&&move.color===myColor);
+        const slips=playerMoves.filter(move=>move.slipped).length;
+        api("/api/mega/bot-results",{method:"POST",body:JSON.stringify({
+            game_mode:gameMode,bot_difficulty:Number(botDifficulty)||1,
+            player_color:myColor,won:winner===myColor,
+            moves:gameMoves,starting_position:currentGameStartingPosition,starting_side:currentGameStartingSide,
+            survival_rounds:gameMode==="survival"?Math.max(0,survivalRound-1):0
+        })}).catch(error=>console.warn("Could not save bot game statistics:",error.message));
+    }
+    if(gameMode==="survival"){
+        const survived=winner===myColor;
+        if(survived){
+            lastGameResultText="Round "+survivalRound+" survived!";
+            document.getElementById("gameStatus").textContent=lastGameResultText;
+            document.getElementById("survivalStatus").textContent="You survived "+survivalRound+" round(s). Continue to the next challenge.";
+            const status=document.getElementById("survivalStatus");
+            status.textContent="You survived "+survivalRound+" round(s). Continue to the next challenge. ";
+            const button=document.createElement("button");button.className="primary";button.textContent="Next round";button.onclick=continueSurvivalRound;
+            status.append(button);
+        }else{
+            survivalActive=false;
+            lastGameResultText="Survival ended after "+Math.max(0,survivalRound-1)+" completed round(s).";
+            document.getElementById("gameStatus").textContent=lastGameResultText+" — "+reason;
+            document.getElementById("survivalStatus").textContent=lastGameResultText;
+            }
+        return;
+    }
     lastGameResultText=(winner===myColor?"You win!":"You lose!")+" — "+reason;
     document.getElementById("gameStatus").textContent=lastGameResultText;
-    showLastGameResult();
 }
-function showLastGameResult(){
-    const banner=document.getElementById("lastGameResult");
-    if(!banner)return;
-    if(!lastGameResultText){banner.classList.add("hidden");return}
-    banner.textContent="Previous game: "+lastGameResultText;
-    banner.classList.remove("hidden");
-}
-function restoreLastGameResult(){showLastGameResult()}
-
 // CLOCKS
 function formatTime(seconds){
     if(seconds<=0)return "0:00";
@@ -1632,15 +2207,31 @@ async function cancelQueue(){
     document.getElementById("queueStatus").textContent="Search cancelled.";
     document.getElementById("cancelQueueButton").classList.add("hidden");
 }
-function createPrivateLobby(){
+function createPrivateLobby(useCustomPosition=false){
     if(!requireLogin())return;
+    if(useCustomPosition&&(!Array.isArray(challengeEditorBoard)||challengeEditorBoard.length!==8)){
+        showMessage("friendChallengeStatus","Open the position editor first, then create the challenge.",true);return;
+    }
+    if(useCustomPosition){
+        const whiteKings=challengeEditorBoard.flat().filter(piece=>piece==="K").length;
+        const blackKings=challengeEditorBoard.flat().filter(piece=>piece==="k").length;
+        if(whiteKings!==1||blackKings!==1){
+            showMessage("friendChallengeStatus","The custom position must contain exactly one white king and one black king.",true);return;
+        }
+    }
     gameMode="online";gameUnlimited=false;isTournamentGame=false;
-    socket.emit("create_private_lobby",{
+    const payload={
         seconds:Number(document.getElementById("privateSeconds").value),
         increment:Number(document.getElementById("privateIncrement").value),
-        rated:document.getElementById("privateRated").value==="true"
-    });
-    document.getElementById("privateStatus").textContent="Creating lobby...";
+        rated:useCustomPosition?false:document.getElementById("privateRated").value==="true"
+    };
+    if(useCustomPosition){
+        payload.starting_position=challengeEditorBoard.map(row=>row.slice());
+        payload.side_to_move=document.getElementById("challengeSide").value;
+        payload.castling_rights={white_kingside:false,white_queenside:false,black_kingside:false,black_queenside:false};
+    }
+    socket.emit("create_private_lobby",payload);
+    document.getElementById(useCustomPosition?"friendChallengeStatus":"privateStatus").textContent="Creating lobby...";
 }
 function joinPrivateLobby(){
     if(!requireLogin())return;
@@ -1700,7 +2291,8 @@ socket.on("match_found",data=>{
     whiteTime=gameUnlimited?0:Number(data.seconds);blackTime=gameUnlimited?0:Number(data.seconds);
     document.getElementById("gameTitle").textContent=data.tournament?"Tournament Match":data.rated?"Rated Online Game":"Private Game";
     setGameOpponent(data.opponent||"Opponent");
-    restoreLastGameResult();
+    lastGameResultText="";
+    const status=document.getElementById("gameStatus");if(status)status.textContent=currentTurn===myColor?"Your turn":"Waiting for opponent...";
     document.getElementById("gameChatPanel").classList.remove("hidden");
     document.getElementById("restartGameButton").classList.remove("hidden");
     document.getElementById("resignGameButton").classList.remove("hidden");
@@ -1745,7 +2337,7 @@ socket.on("move_made",data=>{
     if(data.move){
         const from=parseSquare(data.move.from),to=parseSquare(data.move.to);
         if(from&&to)lastMove={from,to};
-        playGameSound(data.move.slipped?"slip":data.move.captured?"capture":"move");
+        playMoveSounds(data.move);
     }
     selectedSquare=null;legalSquares=[];
     renderBoard();updateClocks();
@@ -1764,7 +2356,6 @@ socket.on("match_result",data=>{
     const won=data.winner===myColor;
     lastGameResultText=(isDraw?"Draw":won?"You won!":"You lost!")+" — "+(data.reason||"Game finished");
     document.getElementById("gameStatus").textContent=lastGameResultText;
-    showLastGameResult();
     playGameSound("end");
     document.getElementById("drawOfferButton").classList.add("hidden");
     if(gameMode==="online"&&!isTournamentGame)document.getElementById("rematchButton").classList.remove("hidden");
@@ -1841,7 +2432,7 @@ function playGameSound(kind){
         audioContext=audioContext||new AudioClass();
         if(audioContext.state==="suspended")audioContext.resume();
         const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
-        const tones={move:440,capture:270,slip:660,end:790};
+        const tones={move:440,capture:270,slip:660,end:790,castle:520,promotion:880};
         oscillator.frequency.value=tones[kind]||440;oscillator.type="sine";
         gain.gain.setValueAtTime(0.0001,audioContext.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.07,audioContext.currentTime+0.015);
@@ -1850,8 +2441,24 @@ function playGameSound(kind){
         oscillator.start();oscillator.stop(audioContext.currentTime+0.16);
     }catch(_){}
 }
+function playMoveSounds(move){
+    if(!move)return;
+    if(move.is_castle){playGameSound("castle");return}
+    if(move.promotion){playGameSound("promotion");return}
+    if(move.captured&&move.slipped){
+        playGameSound("capture");
+        setTimeout(()=>playGameSound("slip"),150);
+        return;
+    }
+    if(move.captured){playGameSound("capture");return}
+    if(move.slipped){playGameSound("slip");return}
+    playGameSound("move");
+}
 function renderMoveList(){
     const target=document.getElementById("moveList");if(!target)return;
+    const slipCount=Array.isArray(gameMoves)?gameMoves.filter(move=>move&&move.slipped).length:0;
+    const slipStats=document.getElementById("liveSlipStats");
+    if(slipStats)slipStats.textContent="Mouseslips this game: "+slipCount;
     if(!Array.isArray(gameMoves)||!gameMoves.length){target.textContent="Moves will appear here.";return}
     const names={p:"Pawn",r:"Rook",n:"Knight",b:"Bishop",q:"Queen",k:"King"};
     target.innerHTML=gameMoves.map((move,index)=>{
@@ -1863,6 +2470,29 @@ function renderMoveList(){
         line.appendChild(document.createTextNode(name+" "+(move.from||"?")+" → "+actual));
         if(move.slipped||intended!==actual)line.appendChild(document.createTextNode(" (intended "+intended+")"));
         if(move.captured||move.captured_piece&&move.captured_piece!==".")line.appendChild(document.createTextNode(" ×"));
+        const details=document.createElement("details");details.className="move-details";
+        const summary=document.createElement("summary");summary.textContent="Mouseslip explanation";details.appendChild(summary);
+        const explanation=document.createElement("p");
+        explanation.textContent=move.slip_explanation||((move.slipped||intended!==actual)?"The actual destination differed from the intended destination.":"No saved explanation is available for this older move.");
+        details.appendChild(explanation);
+        const eligible=Array.isArray(move.eligible_destinations)?move.eligible_destinations:[];
+        const eligibleLine=document.createElement("p");eligibleLine.textContent="Eligible alternatives: "+(eligible.length?eligible.join(", "):"none");details.appendChild(eligibleLine);
+        if(eligible.length){const chance=document.createElement("p");chance.textContent="Chance for each alternative: "+(Number(move.slip_probability||0)*100).toFixed(1)+"%";details.appendChild(chance)}
+        const eligibility=Array.isArray(move.destination_eligibility)?move.destination_eligibility:[];
+        if(eligibility.length){
+            const heading=document.createElement("p");heading.textContent="Every legal destination considered:";details.appendChild(heading);
+            const list=document.createElement("ul");list.className="eligibility-list";
+            eligibility.forEach(item=>{
+                const li=document.createElement("li");
+                li.textContent=item.square+" — "+(item.status==="intended"?"Intended":item.status==="eligible"?"Eligible alternative":"Excluded")+": "+item.reason;
+                list.appendChild(li);
+            });
+            details.appendChild(list);
+        }else{
+            const excluded=Array.isArray(move.excluded_destinations)?move.excluded_destinations:[];
+            if(excluded.length){const list=document.createElement("ul");excluded.forEach(item=>{const li=document.createElement("li");li.textContent=(typeof item==="string"?item:item.square+": "+item.reason);list.appendChild(li)});details.appendChild(list)}
+        }
+        line.appendChild(details);
         return line.outerHTML;
     }).join("");
     target.scrollTop=target.scrollHeight;
@@ -1983,29 +2613,25 @@ async function loadMyProfile(){
     const details=document.getElementById("profileDetails"),stats=document.getElementById("profileStats");
     details.textContent="Loading profile...";stats.innerHTML="";
     try{
-        const customizationData=await api("/api/player/customization");
-        if(customizationData.customization){
-            customBoardTheme=customizationData.customization.board_theme||"classic";
-            customPieceTheme=customizationData.customization.piece_theme||"classic";
-            document.getElementById("boardTheme").value=customBoardTheme;
-            document.getElementById("pieceTheme").value=customPieceTheme;
-        }
+        await loadCustomization();
         const data=await api("/api/profile/"+encodeURIComponent(currentUser.username));
+        const megaStats=await api("/api/mega/profile/stats").catch(()=>({}));
         const player=data.profile||data.player||currentUser,statistics=data.stats||player.stats||{};
-        details.innerHTML=`${avatarMarkup(player.avatar,64)} <h3>${escapeHTML(player.username)}</h3><p>Rating: ${player.rating}</p>`;
+        const rankTitle=mouseslipRankTitle(player.rating);
+        details.innerHTML=`${avatarMarkup(player.avatar,64)} <h3>${escapeHTML(player.username)}</h3><p>Rating: ${player.rating} · ${escapeHTML(rankTitle)}</p>`;
         document.getElementById("profileDailyStreak").textContent="🔥 Daily streak: "+Number(player.daily_streak||0)+" days · Longest: "+Number(player.longest_daily_streak||0)+" days";
 
         const normalMoves=Number(statistics.normal_moves||0);
-        const mouseslips=Number(statistics.mouseslips||0);
+        const mouseslips=Number(megaStats.total_mouseslips??statistics.mouseslips??0);
         const totalMoves=Number(statistics.total_moves??(normalMoves+mouseslips));
-        const wins=Number(statistics.wins||0);
-        const games=Number(statistics.games_played||0);
+        const wins=Number(megaStats.wins??statistics.wins??0);
+        const games=Number(megaStats.games_played??statistics.games_played??0);
         const winRate=games?((wins/games)*100).toFixed(1)+"%":"0%";
 
         const profileStats=[
             ["Games played",games],
             ["Wins",wins],
-            ["Losses",statistics.losses||0],
+            ["Losses",megaStats.losses??statistics.losses??0],
             ["Win rate",winRate],
             ["Current win streak",statistics.current_win_streak||0],
             ["Longest win streak",statistics.longest_win_streak||0],
@@ -2017,14 +2643,24 @@ async function loadMyProfile(){
             ["Wins with a mouseslip",statistics.wins_with_mouseslip||0],
             ["Losses in games with a mouseslip",statistics.losses_in_games_with_mouseslip||0],
             ["Most mouseslips in one game",statistics.max_mouseslips_in_game||0],
-            ["Games with a mouseslip",statistics.games_with_mouseslip||0]
+            ["Games with a mouseslip",statistics.games_with_mouseslip||0],
+            ["Bot games",megaStats.bot_games||0],
+            ["Best reported Survival run",megaStats.survival_best_round||0],
+            ["Current daily puzzle streak",megaStats.puzzle_current_streak||0],
+            ["Longest daily puzzle streak",megaStats.puzzle_longest_streak||0]
         ];
+        (megaStats.win_rates_by_bot_difficulty||[]).forEach(row=>{
+            profileStats.push(["Bot difficulty "+row.difficulty+" win rate",row.win_rate+"% ("+row.wins+"/"+row.games+")"]);
+        });
 
         stats.innerHTML=profileStats.map(([label,value])=>`
             <div class="stat-card">${escapeHTML(label)}<strong>${escapeHTML(value)}</strong></div>
         `).join("");
 
         const achievements=data.achievements||[];
+        document.getElementById("profileTitles").innerHTML=`<div class="badge-card"><strong>${escapeHTML(rankTitle)}</strong><small>Rating rank</small></div>`+achievements.map(item=>`
+            <div class="badge-card"><strong>${escapeHTML(item.name||item.achievement_name||"Title")}</strong></div>
+        `).join("");
         document.getElementById("profileAchievements").innerHTML=achievements.map(item=>`
             <div class="badge-card"><div class="badge-icon">🏅</div>
             <strong>${escapeHTML(item.name||item.achievement_name||"Achievement")}</strong></div>
@@ -2052,12 +2688,71 @@ async function loadMyProfile(){
                 ${match.match_id?`<button class="secondary" onclick="viewReplay('${escapeHTML(match.match_id)}')">View Replay</button>`:""}
             </div>
         `).join("")||"<p>No completed games yet.</p>";
+        const botHistory=megaStats.bot_recent_games||[];
+        const botHistoryElement=document.getElementById("profileBotHistory");
+        botHistoryElement.innerHTML="";
+        if(!botHistory.length)botHistoryElement.textContent="No bot games saved yet.";
+        botHistory.forEach(game=>{
+            const card=document.createElement("div");card.className="match-card";
+            const title=document.createElement("strong");title.textContent=(game.game_mode||"Bot")+" game";card.appendChild(title);
+            const detail=document.createElement("p");detail.textContent=(game.won?"Won":"Lost")+" · Difficulty "+(Number(game.bot_difficulty)||1)+" · Mouseslips: "+(Number(game.mouseslips)||0);card.appendChild(detail);
+            const date=document.createElement("small");date.textContent=game.created_at||"";card.appendChild(date);
+            const button=document.createElement("button");button.className="secondary";button.textContent="View Replay";button.onclick=()=>viewReplay("bot-"+game.id);card.appendChild(button);
+            botHistoryElement.appendChild(card);
+        });
 
     }catch(error){details.textContent=error.message}
 }
 
 // GAME REPLAYS
+async function viewBotReplay(resultId){
+    try{
+        const data=await api("/api/mega/bot-results/"+encodeURIComponent(resultId));
+        const game=data.game||{};
+        replayMatchId="bot-"+resultId;
+        document.getElementById("replayShareStatus").textContent="";
+        document.getElementById("analysisPanel").classList.add("hidden");
+        document.getElementById("analysisResults").innerHTML="";
+        replayMoves=Array.isArray(game.moves)?game.moves:[];
+        if(typeof game.moves==="string"){
+            try{replayMoves=JSON.parse(game.moves)}catch(_){replayMoves=[]}
+        }
+        replayStartingSide=game.starting_side==="black"?"black":"white";
+        let starting=game.starting_position;
+        if(typeof starting==="string"){
+            try{starting=JSON.parse(starting)}catch(_){starting=null}
+        }
+        replayStates=[Array.isArray(starting)&&starting.length===8?starting.map(row=>row.slice()):initialBoard()];
+        for(const move of replayMoves){
+            if(Array.isArray(move.fen_board)&&move.fen_board.length===8){
+                replayStates.push(move.fen_board.map(row=>row.slice()));
+                continue;
+            }
+            const previous=replayStates[replayStates.length-1].map(row=>row.slice());
+            const from=parseSquare(move.from),to=parseSquare(move.to);
+            if(from&&to){
+                const piece=previous[from[0]][from[1]];
+                previous[from[0]][from[1]]=".";
+                if(piece.toLowerCase()==="p"&&from[1]!==to[1]&&previous[to[0]][to[1]]==="."&&move.captured_piece&&move.captured_piece!=="."){
+                    previous[from[0]][to[1]]=".";
+                }
+                if(piece.toLowerCase()==="k"&&Math.abs(to[1]-from[1])===2){
+                    if(to[1]===6){previous[from[0]][5]=previous[from[0]][7];previous[from[0]][7]="."}
+                    else{previous[from[0]][3]=previous[from[0]][0];previous[from[0]][0]="."}
+                }
+                if(move.promotion&&piece.toLowerCase()==="p"){
+                    previous[to[0]][to[1]]=colorOf(piece)==="white"?String(move.promotion).toUpperCase():String(move.promotion).toLowerCase();
+                }else previous[to[0]][to[1]]=piece;
+            }
+            replayStates.push(previous);
+        }
+        replayIndex=0;
+        document.getElementById("replayTitle").textContent="Bot Game Replay";
+        showScreen("replayScreen");renderReplay();
+    }catch(error){alert("Could not load bot replay: "+error.message)}
+}
 async function viewReplay(matchId){
+    if(String(matchId).startsWith("bot-"))return viewBotReplay(String(matchId).slice(4));
     try{
         const data=await api("/api/match/"+encodeURIComponent(matchId));
         const game=data.game||{};
@@ -2066,7 +2761,8 @@ async function viewReplay(matchId){
         document.getElementById("analysisPanel").classList.add("hidden");
         document.getElementById("analysisResults").innerHTML="";
         replayMoves=Array.isArray(game.moves)?game.moves:[];
-        replayStates=[initialBoard()];
+        replayStartingSide=game.starting_side==="black"?"black":"white";
+        replayStates=[Array.isArray(game.starting_position)?game.starting_position.map(row=>row.slice()):initialBoard()];
         for(const move of replayMoves){
             if(Array.isArray(move.fen_board)&&move.fen_board.length===8){
                 replayStates.push(move.fen_board.map(row=>row.slice()));
@@ -2103,13 +2799,49 @@ function replayBoardToAnalysisFen(position,ply){
         if(empty)result+=empty;
         return result;
     }).join("/");
-    const side=ply%2===0?"w":"b";
-    return placement+" "+side+" - - 0 "+(Math.floor(ply/2)+1);
+    const side=ply%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
+    return placement+" "+(side==="white"?"w":"b")+" - - 0 "+(Math.floor(ply/2)+1);
 }
 function analysisScoreToNumber(type,value){
     const number=Number(value);
     if(!Number.isFinite(number))return null;
     return type==="mate"?(number>0?1000:-1000):number/100;
+}
+function mouseslipVariantEvaluation(position,sideToMove){
+    const saved={
+        board:board,turn:currentTurn,ep:localEnPassant,rights:localCastlingRights,
+        lastMove:lastMove,moves:gameMoves,intended:window.lastIntendedSquare,
+        slip:window.lastSlipDetails,suppress:suppressMoveListRender
+    };
+    try{
+        board=copyBoard(position);
+        currentTurn=sideToMove;
+        localEnPassant=null;
+        localCastlingRights={whiteKing:false,whiteQueen:false,blackKing:false,blackQueen:false};
+        lastMove=null;gameMoves=[];
+        window.lastIntendedSquare=null;window.lastSlipDetails=null;
+        suppressMoveListRender=true;
+        // Use a bounded two-ply Mouseslip search. First rank all intended moves
+        // by their expected slip outcome, then search the strongest six through
+        // every equally likely slip outcome and the opponent's reply.
+        const maximizing=sideToMove==="white";
+        const candidates=allMovesFor(sideToMove).map(move=>({
+            move,
+            score:scoreBotIntendedMove(move,0)
+        })).sort((a,b)=>maximizing?b.score-a.score:a.score-b.score).slice(0,6);
+        if(!candidates.length)return evaluateBotPosition();
+        let best=maximizing?-Infinity:Infinity;
+        for(const candidate of candidates){
+            const score=scoreBotIntendedMove(candidate.move,2);
+            best=maximizing?Math.max(best,score):Math.min(best,score);
+        }
+        return best;
+    }finally{
+        board=saved.board;currentTurn=saved.turn;localEnPassant=saved.ep;
+        localCastlingRights=saved.rights;lastMove=saved.lastMove;gameMoves=saved.moves;
+        window.lastIntendedSquare=saved.intended;window.lastSlipDetails=saved.slip;
+        suppressMoveListRender=saved.suppress;
+    }
 }
 async function analyseReplay(){
     const panel=document.getElementById("analysisPanel");
@@ -2137,16 +2869,16 @@ async function analyseReplay(){
             };
             worker.postMessage("uci");
         });
-        const scores=[];
+        const scores=[],bestMoves=[];
         for(let ply=0;ply<replayStates.length;ply++){
             const position=replayStates[ply];
             const hasWhiteKing=position.some(row=>row.includes("K"));
             const hasBlackKing=position.some(row=>row.includes("k"));
-            if(!hasWhiteKing||!hasBlackKing){scores.push(null);continue;}
+            if(!hasWhiteKing||!hasBlackKing){scores.push(null);bestMoves.push(null);continue;}
             status.textContent="Analysing position "+(ply+1)+" of "+replayStates.length+"...";
             const fen=replayBoardToAnalysisFen(position,ply);
-            const score=await new Promise((resolve,reject)=>{
-                let latest=null;
+            const engineResult=await new Promise((resolve,reject)=>{
+                let latest=null,bestMove=null;
                 const timer=setTimeout(()=>reject(new Error("Stockfish analysis timed out at position "+(ply+1)+".")),15000);
                 worker.onmessage=event=>{
                     const line=String(event.data||"").trim();
@@ -2155,18 +2887,63 @@ async function analyseReplay(){
                         if(match)latest=analysisScoreToNumber(match[1],match[2]);
                     }else if(line.startsWith("bestmove ")){
                         clearTimeout(timer);
-                        resolve(latest);
+                        bestMove=line.split(/\s+/)[1]||null;
+                        resolve({score:latest,bestMove});
                     }
                 };
                 worker.postMessage("position fen "+fen);
                 worker.postMessage("go depth 8");
             });
-            const sideToMove=ply%2===0?"w":"b";
-            scores.push(score===null?null:score*(sideToMove==="w"?1:-1));
+            const sideToMove=ply%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
+            scores.push(engineResult.score===null?null:engineResult.score*(sideToMove==="white"?1:-1));
+            bestMoves.push(engineResult.bestMove);
         }
+
+        // Supplement Stockfish's standard-chess baseline with a one-ply search
+        // using Mouseslip's own legal-move generator and king-capture scoring.
+        const variantScores=[];
+        for(let ply=0;ply<replayStates.length;ply++){
+            const position=replayStates[ply];
+            const hasWhiteKing=position.some(row=>row.includes("K"));
+            const hasBlackKing=position.some(row=>row.includes("k"));
+            if(!hasWhiteKing||!hasBlackKing){variantScores.push(null);continue;}
+            const side=ply%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
+            variantScores.push(mouseslipVariantEvaluation(position,side)/100);
+        }
+
+        // Evaluate the saved no-slip position for every slipped move.
+        // Both values are standard-chess estimates; the variant caveat remains visible.
+        const intendedScores={};
+        for(let index=0;index<replayMoves.length;index++){
+            const move=replayMoves[index]||{};
+            const position=move.intended_fen_board;
+            if(!move.slipped||!Array.isArray(position)||position.length!==8)continue;
+            if(!position.some(row=>row.includes("K"))||!position.some(row=>row.includes("k")))continue;
+            status.textContent="Comparing slipped and intended positions...";
+            const fen=replayBoardToAnalysisFen(position,index+1);
+            const score=await new Promise((resolve,reject)=>{
+                let latest=null;
+                const timer=setTimeout(()=>reject(new Error("No-slip comparison timed out.")),15000);
+                worker.onmessage=event=>{
+                    const line=String(event.data||"").trim();
+                    if(line.startsWith("info ")&&line.includes(" score ")){
+                        const match=line.match(/ score (cp|mate) (-?\d+)/);
+                        if(match)latest=analysisScoreToNumber(match[1],match[2]);
+                    }else if(line.startsWith("bestmove ")){
+                        clearTimeout(timer);resolve(latest);
+                    }
+                };
+                worker.postMessage("position fen "+fen);
+                worker.postMessage("go depth 8");
+            });
+            const mover=index%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
+            const sideToMove=mover==="white"?"black":"white";
+            intendedScores[index]=score===null?null:score*(sideToMove==="white"?1:-1);
+        }
+
         const pieceNames={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
         const rows=[];
-        let analysed=0,blunders=0,mistakes=0,inaccuracies=0;
+        let analysed=0,blunders=0,mistakes=0,inaccuracies=0,brilliantDespiteSlips=0;
         for(let index=0;index<replayMoves.length;index++){
             const move=replayMoves[index]||{};
             const before=scores[index],after=scores[index+1];
@@ -2184,15 +2961,48 @@ async function analyseReplay(){
                 else label="Good move";
             }
             const evalText=after===null?"—":(after>0?"+":"")+after.toFixed(1);
+            const best=bestMoves[index]||"";
+            const bestText=/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best)?" · Stockfish best move: "+best.slice(0,2)+" → "+best.slice(2,4)+(best.length>4?"="+best[4].toUpperCase():""):"";
             const slipText=move.slipped?" · Mouseslip (intended "+(move.intended_to||"?")+")":"";
-            rows.push("<div class=\"match-card\"><strong>Move "+(index+1)+" · "+mover+" "+piece+": "+escapeHTML(move.from||"?")+" → "+escapeHTML(move.to||"?")+"</strong><p>"+escapeHTML(label)+" · Evaluation: "+escapeHTML(evalText)+escapeHTML(slipText)+"</p></div>");
+            let slipImpact=null,slipImpactText="";
+            if(move.slipped&&intendedScores[index]!==undefined&&intendedScores[index]!==null&&after!==null){
+                const actualForMover=-after,intendedForMover=-intendedScores[index];
+                slipImpact=intendedForMover-actualForMover;
+                if(slipImpact>=1.5){label+=" · Unlucky mouseslip";slipImpactText=" Slip cost: "+slipImpact.toFixed(1)+" pawns.";}
+                else if(slipImpact<=-1.5){label+=" · Fortunate mouseslip";slipImpactText=" Slip gained: "+Math.abs(slipImpact).toFixed(1)+" pawns.";}
+                else slipImpactText=" Slip impact: "+slipImpact.toFixed(1)+" pawns.";
+                if(intendedForMover>=3&&actualForMover>=1.5){
+                    label+=" · Brilliant idea despite mouseslip (heuristic)";
+                    brilliantDespiteSlips++;
+                }
+            }
+            const variantBefore=variantScores[index],variantAfter=variantScores[index+1];
+            let variantText="";
+            if(variantBefore!==null&&variantBefore!==undefined&&variantAfter!==null&&variantAfter!==undefined){
+                const change=mover==="White"?variantAfter-variantBefore:variantBefore-variantAfter;
+                variantText=" Mouseslip one-ply estimate: "+(change>0?"+":"")+change.toFixed(1)+" pawns for the mover.";
+            }
+            const eligible=Array.isArray(move.eligible_destinations)?move.eligible_destinations:[];
+            const odds=Number(move.slip_probability||0);
+            const eligibleText=eligible.length?" Eligible alternatives: "+eligible.join(", ")+". Each: "+(odds*100).toFixed(1)+"%.":"";
+            rows.push("<div class=\"match-card\"><strong>Move "+(index+1)+" · "+mover+" "+piece+": "+escapeHTML(move.from||"?")+" → "+escapeHTML(move.to||"?")+"</strong><p>"+escapeHTML(label)+" · Stockfish: "+escapeHTML(evalText)+escapeHTML(variantText)+escapeHTML(bestText)+escapeHTML(slipText)+escapeHTML(slipImpactText)+escapeHTML(eligibleText)+"</p></div>");
         }
         results.innerHTML="<div class=\"stat-grid\">"+
             "<div class=\"stat-card\">Analysed<strong>"+analysed+"</strong></div>"+
             "<div class=\"stat-card\">Inaccuracies<strong>"+inaccuracies+"</strong></div>"+
             "<div class=\"stat-card\">Mistakes<strong>"+mistakes+"</strong></div>"+
-            "<div class=\"stat-card\">Blunders<strong>"+blunders+"</strong></div></div>"+rows.join("");
-        status.textContent="Analysis complete. Evaluated "+analysed+" moves.";
+            "<div class=\"stat-card\">Blunders<strong>"+blunders+"</strong></div>"+
+            "<div class=\"stat-card\">Brilliant ideas despite slips<strong>"+brilliantDespiteSlips+"</strong></div></div>"+
+            "<p class=\"muted\">Brilliant-idea labels are heuristic comparisons of intended and actual positions, not formal variant-aware engine judgments.</p>"+rows.join("");
+        status.textContent="Analysis complete. Best moves are Stockfish standard-chess suggestions; slip comparisons are estimates, not a fully variant-aware engine.";
+        if(currentUser&&replayMatchId){
+            api("/api/mega/analysis/"+encodeURIComponent(replayMatchId),{
+                method:"POST",body:JSON.stringify({analysis:{
+                    analysed_moves:analysed,inaccuracies,mistakes,blunders,
+                    slip_comparisons:Object.entries(intendedScores).map(([index,score])=>({move_index:Number(index)+1,intended_score:score}))
+                }})
+            }).catch(()=>{});
+        }
     }catch(error){
         status.textContent="Analysis could not be completed: "+error.message;
     }finally{
@@ -2221,8 +3031,10 @@ function renderReplay(){
         const piece=position[r][c];
         if(piece!=="."){
             const span=document.createElement("span");
-            span.className="piece "+(colorOf(piece)==="white"?"white-piece":"black-piece");
-            span.textContent=PIECES[piece]||piece;square.appendChild(span);
+            span.className="piece "+(colorOf(piece)==="white"?"white-piece":"black-piece")+" "+(customPieceTheme||"classic");
+            if(customPieceTheme==="modern")span.innerHTML=neoPieceSvg(piece);
+            else span.textContent=PIECES[piece]||piece;
+            square.appendChild(span);
         }
         boardElement.appendChild(square);
     }
@@ -2242,6 +3054,7 @@ function renderReplay(){
         if(move?.promotion)parts.push("Promoted to: "+(pieceNames[String(move.promotion).toLowerCase()]||"piece"));
         detail.textContent=parts.join(" · ");
     }
+    applyBoardTheme();
 }
 function replayFirst(){replayIndex=0;renderReplay()}
 function replayBack(){replayIndex=Math.max(0,replayIndex-1);renderReplay()}
@@ -2354,12 +3167,16 @@ function startDailyChallengeGame(){
     myColor=currentDailyChallenge.side_to_move||"white";
     botColor=myColor==="white"?"black":"white";
     board=currentDailyChallenge.position.map(row=>row.slice());
-    currentTurn=myColor;gameOver=false;selectedSquare=null;legalSquares=[];lastMove=null;gameMoves=[];renderMoveList();
+    currentTurn=myColor;gameOver=false;currentGameStartingPosition=copyBoard(board);currentGameStartingSide=currentTurn;selectedSquare=null;legalSquares=[];lastMove=null;gameMoves=[];renderMoveList();
     localEnPassant=null;
-    localCastlingRights={whiteKing:false,whiteQueen:false,blackKing:false,blackQueen:false};
+    const puzzleRights=puzzle.castling_rights||{};
+    localCastlingRights={
+        whiteKing:!!puzzleRights.white_kingside,whiteQueen:!!puzzleRights.white_queenside,
+        blackKing:!!puzzleRights.black_kingside,blackQueen:!!puzzleRights.black_queenside
+    };
     botTime=0;botIncrement=0;whiteTime=0;blackTime=0;gameStartTime=Date.now();
     document.getElementById("gameTitle").textContent="Daily Challenge";
-    document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert"][botDifficulty]||"Normal");
+    document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert","Master","Grandmaster"][botDifficulty]||"Normal");
     document.getElementById("gameChatPanel").classList.add("hidden");
     document.getElementById("restartGameButton").classList.add("hidden");
     document.getElementById("resignGameButton").classList.add("hidden");
@@ -2393,11 +3210,13 @@ async function saveCustomization(){
     if(!requireLogin())return;
     customBoardTheme=document.getElementById("boardTheme").value;
     customPieceTheme=document.getElementById("pieceTheme").value;
+    customBackgroundTheme=document.getElementById("backgroundTheme").value;
+    customBackgroundUrl=document.getElementById("backgroundImageUrl").value.trim();
     try{
         await api("/api/player/customization",{method:"POST",body:JSON.stringify({
-            board_theme:customBoardTheme,piece_theme:customPieceTheme
+            board_theme:customBoardTheme,piece_theme:customPieceTheme,background_theme:customBackgroundTheme,background_url:customBackgroundUrl
         })});
-        showMessage("customizationMessage","Customisation saved.");renderBoard();
+        showMessage("customizationMessage","Customisation saved.");applyBackgroundTheme();renderBoard();
     }catch(error){showMessage("customizationMessage",error.message,true)}
 }
 
@@ -2500,9 +3319,383 @@ async function replyFeedback(feedbackId){
     }catch(error){alert(error.message)}
 }
 
+function startMegaPuzzle(puzzleId){
+    if(!requireLogin())return;
+    if(window.megaPuzzleRun?.status==="out_of_lives"){
+        document.getElementById("megaPuzzleLives").textContent="0";
+        document.getElementById("megaPuzzleRunStatus").textContent="You have used all 10 lives. The next-step rule for an empty run has not been decided yet.";
+        return;
+    }
+    const puzzle=window.megaPuzzleCache?.[puzzleId];
+    if(!puzzle)return;
+    activeMegaPuzzle=puzzle;
+    const run=window.megaPuzzleRun||{};
+    const resume=String(run.current_puzzle_id||"")===String(puzzleId)&&Array.isArray(run.current_position);
+    board=(resume?run.current_position:puzzle.starting_position).map(row=>row.slice());
+    currentTurn=resume?(run.current_side||puzzle.side_to_move):puzzle.side_to_move;
+    myColor=puzzle.side_to_move;
+    activeMegaPuzzleRun=run;
+    gameMode="puzzle";gameUnlimited=true;gameOver=false;selectedSquare=null;legalSquares=[];
+    lastMove=null;gameMoves=[];localEnPassant=null;
+    localCastlingRights={whiteKing:false,whiteQueen:false,blackKing:false,blackQueen:false};
+    document.getElementById("gameTitle").textContent=(puzzle.puzzle_type==="daily_mouseslip"?"Daily Mouseslip Puzzle":"Normal Chess Puzzle")+" — "+puzzle.title;
+    document.getElementById("gameOpponent").textContent="Puzzle · "+Math.ceil(Number(puzzle.solution_plies)/2)+" moves";
+    document.getElementById("gameStatus").textContent="Find the correct intended move. The actual mouseslip must also match.";
+    document.getElementById("gameChatPanel").classList.add("hidden");
+    document.getElementById("restartGameButton").classList.add("hidden");
+    document.getElementById("resignGameButton").classList.add("hidden");
+    document.getElementById("rematchButton").classList.add("hidden");
+    showScreen("gameScreen");renderBoard();updateClocks();
+}
+async function submitMegaPuzzleMove(start,intended,actual){
+    if(!activeMegaPuzzle)return;
+    const piece=board[start[0]][start[1]];
+    const promotes=piece.toLowerCase()==="p"&&(actual[0]===0||actual[0]===7);
+    const intendedPromotion=promotes?requestedPromotion():null;
+    const actualPromotion=promotes?slipPromotion(intendedPromotion):null;
+    try{
+        const data=await api("/api/mega/puzzles/attempt",{method:"POST",body:JSON.stringify({
+            puzzle_id:activeMegaPuzzle.id,
+            intended_move:{from:squareName(start[0],start[1]),to:squareName(intended[0],intended[1]),...(intendedPromotion?{promotion:intendedPromotion}:{})},
+            actual_move:{from:squareName(start[0],start[1]),to:squareName(actual[0],actual[1]),...(actualPromotion?{promotion:actualPromotion}:{})},
+            promotion:actualPromotion||"q"
+        })});
+        document.getElementById("megaPuzzleLives").textContent=data.lives_remaining;
+        if(Array.isArray(data.board))board=data.board.map(row=>row.slice());
+        currentTurn=data.side_to_move||activeMegaPuzzle.side_to_move;
+        selectedSquare=null;legalSquares=[];gameMoves=[];
+        renderBoard();
+        if(data.correct){
+            if(data.puzzle_completed){
+                gameOver=true;
+                document.getElementById("gameStatus").textContent="Puzzle solved! Your remaining lives carry over to the next puzzle.";
+                loadMegaHub();
+            }else{
+                document.getElementById("gameStatus").textContent="Correct move and correct mouseslip. Continue the solution.";
+            }
+        }else{
+            document.getElementById("gameStatus").textContent=data.lives_remaining===0
+                ?"No lives remaining. Today's puzzle run is over."
+                :"Incorrect move or mouseslip. You lost 1 life and the puzzle restarted from its original position.";
+            if(data.lives_remaining===0)gameOver=true;
+        }
+    }catch(error){
+        document.getElementById("gameStatus").textContent=error.message;
+    }finally{
+        moveAnimationPending=false;
+    }
+}
+function checkAcademyExample(kind,answer){
+    const target=document.getElementById(kind==="rook"?"academyRookAnswer":"academyKnightAnswer");
+    const correct=answer===true;
+    if(kind==="rook")target.textContent=correct?"Correct. d5 is on the rook's file and one square from the intended d6 destination.":"Not quite. d5 is a legal rook destination and is next to d6.";
+    else target.textContent=correct?"Correct. A knight cannot slip behind the intended rank direction.":"Not quite. d2 moves in the opposite rank direction, so it is excluded.";
+}
+function checkAcademyAdvancedExample(kind,answer){
+    const examples={
+        pawn:{correct:true,yes:"Correct. e3 is a legal one-square pawn advance and is next to the intended e4 destination.",no:"Not quite. A legal one-square advance to e3 is eligible when e4 is intended and e3 is clear."},
+        capture:{correct:true,yes:"Correct. Captures can slip too; e5 is a legal nearby pawn move if the square is clear.",no:"Not quite. The alternative does not have to capture. It must be legal and close to the intended destination."},
+        castling:{correct:false,yes:"Not quite. Once the king has moved, its castling rights are lost.",no:"Correct. A king that has moved cannot castle later."},
+        promotion:{correct:true,yes:"Correct. Promotion choices include queen, rook, bishop and knight.",no:"Not quite. Knight is one of the four standard promotion choices."},
+        winning:{correct:false,yes:"Not quite. Checkmate is not the win condition in this variant; capture the king.",no:"Correct. The game is won by capturing the opposing king."},
+        probability:{correct:true,yes:"Correct. The two eligible alternatives are equally likely, so each has a 50% chance.",no:"Not quite. With two equally likely eligible alternatives, each has a 50% chance."}
+    };
+    const example=examples[kind],target=document.getElementById("academy"+kind[0].toUpperCase()+kind.slice(1)+"Answer");
+    if(!example||!target)return;
+    target.textContent=Boolean(answer)===example.correct?example.yes:example.no;
+}
+// SURVIVAL, TRAINING AND OPENING PRACTICE
+let survivalRound=0;
+let survivalActive=false;
+let activeMegaPuzzle=null;
+let activeMegaPuzzleRun=null;
+let customStartingPosition=null;
+let customStartingSide='white';
+const openingLessons={
+    italian:{name:"Italian Game",moves:["1. e4 e5","2. Nf3 Nc6","3. Bc4 Bc5"],idea:"Develop quickly and aim pressure at the f7 square."},
+    ruy:{name:"Ruy Lopez",moves:["1. e4 e5","2. Nf3 Nc6","3. Bb5"],idea:"Develop the bishop and put pressure on the knight defending e5."},
+    sicilian:{name:"Sicilian Defence",moves:["1. e4 c5","2. Nf3 d6","3. d4 cxd4"],idea:"Black challenges the centre asymmetrically and creates active counterplay."},
+    queens:{name:"Queen's Gambit",moves:["1. d4 d5","2. c4 e6","3. Nc3 Nf6"],idea:"White offers the c-pawn to challenge Black's central pawn structure."}
+};
+function renderOpeningLesson(){
+    const key=document.getElementById("openingLibrary")?.value||"italian";
+    const lesson=openingLessons[key];if(!lesson)return;
+    document.getElementById("openingLesson").innerHTML="<strong>"+escapeHTML(lesson.name)+"</strong><p>"+lesson.moves.map(escapeHTML).join("<br>")+"</p><p>"+escapeHTML(lesson.idea)+"</p>";
+}
+function startOpeningPracticeGame(){
+    document.getElementById("trainingUseCustomPosition").checked=false;
+    document.getElementById("trainingDifficulty").value="2";
+    startTrainingGame();
+    document.getElementById("gameTitle").textContent="Opening Practice";
+}
+function saveOpeningLessonProgress(){
+    const key=document.getElementById("openingLibrary")?.value||"italian";
+    const index=openingLessons[key].moves.length;
+    document.getElementById("openingLessonStatus").textContent="Opening lesson reviewed. Saving progress...";
+    api("/api/mega/openings/progress",{method:"POST",body:JSON.stringify({opening_key:key,position_index:index,success:true})})
+        .then(()=>{document.getElementById("openingLessonStatus").textContent="Progress saved for "+openingLessons[key].name+"."})
+        .catch(error=>{document.getElementById("openingLessonStatus").textContent=error.message});
+}
+function startTrainingGame(){
+    document.getElementById("botDifficulty").value=document.getElementById("trainingDifficulty").value;
+    document.getElementById("botSeconds").value=document.getElementById("trainingTime").value;
+    document.getElementById("botIncrement").value="0";
+    survivalActive=false;
+    if(document.getElementById("trainingUseCustomPosition").checked){
+        if(!Array.isArray(challengeEditorBoard)||challengeEditorBoard.flat().filter(piece=>piece==="K").length!==1||challengeEditorBoard.flat().filter(piece=>piece==="k").length!==1){
+            showMessage("survivalStatus","The training position needs exactly one king of each colour.",true);return;
+        }
+        customStartingPosition=challengeEditorBoard.map(row=>row.slice());
+        customStartingSide=document.getElementById("challengeSide").value;
+    }else{
+        customStartingPosition=null;customStartingSide="white";
+    }
+    startBotGame();
+    document.getElementById("gameTitle").textContent="Training Mode";
+}
+function startSurvivalGame(){
+    if(!requireLogin())return;
+    survivalRound=1;survivalActive=true;
+    document.getElementById("survivalStatus").textContent="Round 1 — Easy bot. Win to advance.";
+    botDifficulty=1;
+    document.getElementById("botDifficulty").value="1";
+    document.getElementById("botSeconds").value="0";
+    document.getElementById("botIncrement").value="0";
+    startBotGame(true);
+    gameMode="survival";
+    document.getElementById("gameTitle").textContent="Survival Mode — Round 1";
+    document.getElementById("gameOpponent").textContent="Bot — Easy";
+}
+function continueSurvivalRound(){
+    if(!survivalActive)return;
+    survivalRound++;
+    const difficulty=Math.min(6,Math.ceil(survivalRound/2));
+    botDifficulty=difficulty;
+    document.getElementById("botDifficulty").value=String(Math.min(4,difficulty));
+    document.getElementById("survivalStatus").textContent="Round "+survivalRound+" — "+(["","Easy","Normal","Hard","Expert","Master","Grandmaster"][difficulty])+" bot.";
+    startBotGame(true);
+    gameMode="survival";
+    document.getElementById("gameTitle").textContent="Survival Mode — Round "+survivalRound;
+    document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert","Master","Grandmaster"][difficulty]);
+}
+
+// MEGA UPDATE HUB
+async function loadMegaHub(){
+    if(!requireLogin())return;
+    document.getElementById("megaPuzzleAdmin").classList.toggle("hidden",!currentUser?.is_admin);
+    try{
+        const data=await api("/api/mega/puzzles");
+        const run=data.run||{};
+        window.megaPuzzleRun=run;
+        document.getElementById("megaPuzzleLives").textContent=run.lives_remaining??10;
+        document.getElementById("megaPuzzleCompleted").textContent=run.puzzles_completed??0;
+        document.getElementById("megaPuzzleRunStatus").textContent=run.status==="out_of_lives"?"All 10 lives have been used. The next-step rule for an empty run has not been decided yet.":"";
+        const daily=(data.puzzles||[]).filter(p=>p.puzzle_type==="daily_mouseslip");
+        const normal=data.normal_puzzles||[];
+        document.getElementById("megaPuzzleCount").textContent=daily.length+normal.length;
+        document.getElementById("megaPuzzleStatus").textContent=run.status==="out_of_lives"
+            ?"You have used all 10 lives for today's run. The run's next-step rule has not been set yet."
+            :"Your puzzle run is ready. Lives carry over from one solved puzzle to the next.";
+        window.megaPuzzleCache=Object.fromEntries([...daily,...normal].map(p=>[p.id,p]));
+        document.getElementById("megaDailyPuzzles").innerHTML=daily.map(p=>`
+            <div class="match-card"><strong>${escapeHTML(p.title||"Daily Mouseslip Puzzle")}</strong>
+            <p>${escapeHTML(p.description||"")}</p><small>${Math.ceil(Number(p.solution_plies)/2)} move(s) · Difficulty ${p.difficulty}</small>
+            <button class="primary" onclick="startMegaPuzzle('${escapeHTML(p.id)}')">Play puzzle</button></div>
+        `).join("")||"<p>No daily Mouseslip puzzles have been published yet.</p>";
+        document.getElementById("megaNormalPuzzles").innerHTML=normal.map(p=>`
+            <div class="match-card"><strong>${escapeHTML(p.title||"Normal Chess Puzzle")}</strong>
+            <p>${escapeHTML(p.description||"")}</p><small>${Math.ceil(Number(p.solution_plies)/2)} move(s) · Difficulty ${p.difficulty}</small>
+            <button class="primary" onclick="startMegaPuzzle('${escapeHTML(p.id)}')">Play puzzle</button></div>
+        `).join("")||"<p>No normal chess puzzles have been published yet.</p>";
+        await Promise.all([loadMegaCustomGames(),loadMegaCollections(),loadMegaSurvivalLeaderboard(),loadMegaPeriodLeaderboard(),loadMegaOpeningProgress()]);
+        await loadMegaProfileStats();
+    }catch(error){document.getElementById("megaPuzzleStatus").textContent=error.message}
+}
+async function publishMegaPuzzle(){
+    if(!currentUser?.is_admin)return;
+    try{
+        const type=document.getElementById("megaPuzzleAdminType").value;
+        const payload={
+            puzzle_type:type,
+            published_date:document.getElementById("megaPuzzleAdminDate").value||undefined,
+            title:document.getElementById("megaPuzzleAdminTitle").value.trim(),
+            description:document.getElementById("megaPuzzleAdminDescription").value.trim(),
+            starting_position:JSON.parse(document.getElementById("megaPuzzleAdminBoard").value),
+            side_to_move:document.getElementById("megaPuzzleAdminSide").value,
+            solution:JSON.parse(document.getElementById("megaPuzzleAdminSolution").value),
+            solution_plies:Number(document.getElementById("megaPuzzleAdminPlies").value),
+            difficulty:Number(document.getElementById("megaPuzzleAdminDifficulty").value)
+        };
+        await api("/api/mega/puzzles",{method:"POST",body:JSON.stringify(payload)});
+        showMessage("megaPuzzleAdminMessage","Puzzle published. Refresh the hub to see it.");
+        loadMegaHub();
+    }catch(error){showMessage("megaPuzzleAdminMessage",error.message,true)}
+}
+async function loadMegaCustomGames(){
+    try{
+        const data=await api("/api/mega/custom-games");
+        window.megaCustomGameCache=Object.fromEntries((data.games||[]).map(g=>[g.id,g]));
+        document.getElementById("megaCustomGames").innerHTML=(data.games||[]).map(g=>`
+            <div class="match-card"><strong>${escapeHTML(g.title)}</strong>
+            <small>${escapeHTML(g.visibility)} · Saved ${new Date(g.created_at).toLocaleDateString()}</small>
+            <button class="secondary" onclick="playMegaCustomGame('${escapeHTML(g.id)}')">Play preset</button></div>
+        `).join("")||"<p>No saved presets yet.</p>";
+    }catch(error){document.getElementById("megaCustomGames").textContent=error.message}
+}
+async function saveMegaCustomGame(){
+    if(!requireLogin())return;
+    try{
+        const settings=JSON.parse(document.getElementById("megaCustomSettings").value||"{}");
+        const data=await api("/api/mega/custom-games",{method:"POST",body:JSON.stringify({
+            title:document.getElementById("megaCustomTitle").value.trim(),
+            visibility:document.getElementById("megaCustomVisibility").value,settings,
+            starting_position:document.getElementById("megaCustomPosition").value.trim()?JSON.parse(document.getElementById("megaCustomPosition").value):null
+        })});
+        showMessage("megaCustomMessage","Preset saved.");
+        document.getElementById("megaCustomTitle").value="";
+        loadMegaCustomGames();
+    }catch(error){showMessage("megaCustomMessage",error.message,true)}
+}
+async function playMegaCustomGame(id){
+    const preset=window.megaCustomGameCache?.[id];
+    if(!preset)return;
+    const settings=preset.settings||{};
+    const position=preset.starting_position;
+    if(position&&(!Array.isArray(position)||position.length!==8||position.some(row=>!Array.isArray(row)||row.length!==8||row.some(piece=>![".","p","n","b","r","q","k","P","N","B","R","Q","K"].includes(piece))))){
+        showMessage("megaCustomMessage","This saved starting position is invalid.",true);return;
+    }
+    customStartingPosition=position||null;
+    customStartingSide=settings.side_to_move==="black"?"black":"white";
+    document.getElementById("botDifficulty").value=String(Math.max(1,Math.min(6,Number(settings.difficulty)||2)));
+    document.getElementById("botSeconds").value=String(Math.max(0,Number(settings.seconds)||0));
+    document.getElementById("botIncrement").value=String(Math.max(0,Number(settings.increment)||0));
+    document.getElementById("botColor").value=settings.player_color==="black"?"black":"white";
+    survivalActive=false;
+    startBotGame();
+    document.getElementById("gameTitle").textContent="Custom Game — "+preset.title;
+}
+async function loadMegaOpeningProgress(){
+    const target=document.getElementById("megaOpeningProgress");
+    if(!target)return;
+    try{
+        const data=await api("/api/mega/openings/progress");
+        target.innerHTML=(data.progress||[]).map(row=>`
+            <div class="match-card"><strong>${escapeHTML(row.opening_key)}</strong>
+            <p>Position ${row.position_index} · ${row.successful_attempts} successful / ${row.attempts} attempts</p></div>
+        `).join("")||"<p>No opening progress saved yet.</p>";
+    }catch(error){target.textContent=error.message}
+}
+async function saveMegaOpeningProgress(){
+    if(!requireLogin())return;
+    try{
+        const data=await api("/api/mega/openings/progress",{method:"POST",body:JSON.stringify({
+            opening_key:document.getElementById("megaOpeningKey").value.trim(),
+            position_index:Number(document.getElementById("megaOpeningIndex").value),
+            success:document.getElementById("megaOpeningSuccess").checked
+        })});
+        showMessage("megaOpeningMessage","Opening practice progress saved.");loadMegaOpeningProgress();
+    }catch(error){showMessage("megaOpeningMessage",error.message,true)}
+}
+async function loadMegaCollections(){
+    try{
+        const data=await api("/api/mega/collections");
+        document.getElementById("megaCollections").innerHTML=(data.collections||[]).map(c=>`
+            <div class="match-card"><strong>${escapeHTML(c.title)}</strong>
+            <p>${escapeHTML(c.description||"")}</p><small>Collection ID: ${escapeHTML(c.id)}</small>
+            <button class="secondary" onclick="showMegaCollectionGames('${escapeHTML(c.id)}')">View games</button></div>
+        `).join("")||"<p>No collections yet.</p>";
+        document.getElementById("megaPublicCollections").innerHTML=(data.public_collections||[]).map(c=>`
+            <div class="match-card"><strong>${escapeHTML(c.title)}</strong>
+            <p>${escapeHTML(c.description||"")}</p><small>By ${escapeHTML(c.creator||"Player")}</small>
+            <button class="secondary" onclick="showMegaCollectionGames('${escapeHTML(c.id)}')">View games</button></div>
+        `).join("")||"<p>No public collections yet.</p>";
+    }catch(error){document.getElementById("megaCollections").textContent=error.message}
+}
+async function showMegaCollectionGames(collectionId){
+    const target=document.getElementById("megaCollectionGames");
+    target.textContent="Loading collection...";
+    try{
+        const data=await api("/api/mega/collections/"+encodeURIComponent(collectionId)+"/games");
+        target.innerHTML="<h3>"+escapeHTML(data.collection.title)+"</h3>"+((data.games||[]).map(g=>`
+            <div class="match-card"><strong>${escapeHTML(g.white_player||"White")} vs ${escapeHTML(g.black_player||"Black")}</strong>
+            <p>${escapeHTML(g.reason||"Completed game")}</p>
+            <button class="secondary" onclick="viewReplay('${escapeHTML(g.match_id)}')">Open replay</button></div>
+        `).join("")||"<p>This collection has no games yet.</p>");
+    }catch(error){target.textContent=error.message}
+}
+async function createMegaCollection(){
+    if(!requireLogin())return;
+    try{
+        await api("/api/mega/collections",{method:"POST",body:JSON.stringify({
+            title:document.getElementById("megaCollectionTitle").value.trim(),
+            description:document.getElementById("megaCollectionDescription").value.trim()
+        })});
+        showMessage("megaCollectionMessage","Collection created.");
+        loadMegaCollections();
+    }catch(error){showMessage("megaCollectionMessage",error.message,true)}
+}
+async function addMegaCollectionGame(){
+    if(!requireLogin())return;
+    try{
+        await api("/api/mega/collections/"+encodeURIComponent(document.getElementById("megaCollectionId").value.trim())+"/games",{
+            method:"POST",body:JSON.stringify({match_id:document.getElementById("megaCollectionMatchId").value.trim()})
+        });
+        showMessage("megaCollectionMessage","Game added to collection.");
+    }catch(error){showMessage("megaCollectionMessage",error.message,true)}
+}
+async function loadMegaProfileStats(){
+    try{
+        const data=await api("/api/mega/profile/stats");
+        document.getElementById("megaStatGames").textContent=data.games_played||0;
+        document.getElementById("megaStatWins").textContent=data.wins||0;
+        document.getElementById("megaStatWinRate").textContent=(data.win_rate||0)+"%";
+        document.getElementById("megaStatSlips").textContent=data.total_mouseslips||0;
+        document.getElementById("megaStatBotGames").textContent=data.bot_games||0;
+        document.getElementById("megaStatSurvival").textContent=data.survival_best_round||0;
+        document.getElementById("megaStatPuzzleStreak").textContent=data.puzzle_current_streak||0;
+        document.getElementById("megaStatPuzzleBestStreak").textContent=data.puzzle_longest_streak||0;
+        const names={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
+        document.getElementById("megaStatFavourite").textContent="Favourite piece: "+(names[data.favourite_piece]||"—");
+        const botRates=data.win_rates_by_bot_difficulty||[];
+        document.getElementById("megaStatBotRates").innerHTML=botRates.map(row=>"<div class='match-card'>Difficulty "+row.difficulty+": "+row.win_rate+"% ("+row.wins+"/"+row.games+")</div>").join("")||"<p>No bot games recorded yet.</p>";
+        document.getElementById("megaStatSlipSquares").innerHTML=(data.common_slip_destinations||[]).map(x=>`<div class="match-card">${escapeHTML(x.square)} — ${x.count}</div>`).join("")||"<p>No recorded slips yet.</p>";
+        document.getElementById("megaStatOpenings").innerHTML=(data.most_successful_opening_moves||[]).map(x=>`<div class="match-card">${escapeHTML(x.move)} — ${x.wins} win(s) from ${x.games} game(s)</div>`).join("")||"<p>No opening data yet.</p>";
+        document.getElementById("megaStatBestGames").innerHTML=(data.personal_best_games||[]).map(x=>`<div class="match-card"><button class="secondary" onclick="viewReplay('${escapeHTML(x.match_id)}')">Open replay</button> — ${x.mouseslips} mouseslip(s)</div>`).join("")||"<p>No winning games recorded yet.</p>";
+    }catch(error){
+        document.getElementById("megaStatFavourite").textContent=error.message;
+    }
+}
+async function loadMegaPeriodLeaderboard(){
+    const target=document.getElementById("megaPeriodLeaderboard");
+    if(!target)return;
+    target.textContent="Loading leaderboard...";
+    try{
+        const period=document.getElementById("megaLeaderboardPeriod").value;
+        const data=await api("/api/mega/leaderboard?period="+encodeURIComponent(period));
+        target.innerHTML=(data.leaderboard||[]).map((row,index)=>`
+            <div class="match-card"><strong>${index+1}. ${escapeHTML(row.username)}</strong>
+            <p>${row.wins} wins · ${row.games} games · Rating ${row.rating||0}</p></div>
+        `).join("")||"<p>No leaderboard results for this period yet.</p>";
+    }catch(error){target.textContent=error.message}
+}
+async function loadMegaSurvivalLeaderboard(){
+    try{
+        const data=await api("/api/mega/survival/leaderboard");
+        const target=document.getElementById("megaSurvivalLeaderboard");
+        if(data.verified===false){
+            target.textContent=data.message||"Survival records are unavailable until scores can be verified.";
+            return;
+        }
+        target.innerHTML=(data.records||[]).map((r,i)=>`
+            <div class="match-card">${i+1}. ${escapeHTML(r.username)} — ${r.rounds_survived} rounds</div>
+        `).join("")||"<p>No verified survival runs recorded yet.</p>";
+    }catch(error){document.getElementById("megaSurvivalLeaderboard").textContent=error.message}
+}
+
 // INITIAL LOAD
 async function initialise(){
     await loadAccount();
+    renderOpeningLesson();
     loadLeaderboard();
     loadGameOfTheDay();
     if(currentUser&&currentUser.is_admin)loadAdminFeedback();
