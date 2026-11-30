@@ -1064,6 +1064,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                     for row in sorted(bot_by_difficulty.values(), key=lambda item: item["difficulty"])
                 ],
                 "survival_best_round": survival_best,
+                "survival_best_verified": False,
                 "puzzle_current_streak": int(puzzle_profile.get("puzzle_current_streak", 0) or 0),
                 "puzzle_longest_streak": int(puzzle_profile.get("puzzle_longest_streak", 0) or 0)
             })
