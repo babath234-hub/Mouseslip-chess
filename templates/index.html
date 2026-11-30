@@ -1705,50 +1705,84 @@ function evaluateBotPosition(){
     }
     return score;
 }
-function searchBotPosition(depth,alpha,beta){
+function botMoveOutcomes(move){
+    const destinations=getLegalMoves(move.from[0],move.from[1]);
+    const piece=board[move.from[0]][move.from[1]];
+    const alternatives=eligibleSlipDestinations(move.from,move.to,destinations);
+    const actualDestinations=alternatives.length?alternatives:[move.to];
+    const outcomes=[];
+    for(const destination of actualDestinations){
+        const promotes=piece.toLowerCase()==="p"&&(destination[0]===0||destination[0]===7);
+        // A promotion request can slip to any of the other three piece types.
+        const promotions=promotes?["q","r","b","n"]:["q"];
+        for(const promotion of promotions)outcomes.push({to:destination,promotion});
+    }
+    return outcomes;
+}
+function withBotPosition(callback){
+    const saved={
+        board:copyBoard(board),turn:currentTurn,ep:localEnPassant,
+        rights:{...localCastlingRights},lastMove:lastMove,
+        moveCount:gameMoves.length,intended:window.lastIntendedSquare,
+        slipDetails:window.lastSlipDetails
+    };
+    try{return callback()}
+    finally{
+        board=saved.board;currentTurn=saved.turn;localEnPassant=saved.ep;
+        localCastlingRights=saved.rights;lastMove=saved.lastMove;
+        gameMoves.length=saved.moveCount;
+        window.lastIntendedSquare=saved.intended;
+        window.lastSlipDetails=saved.slipDetails;
+    }
+}
+function scoreBotIntendedMove(move,depth){
+    const movingSide=currentTurn;
+    const outcomes=botMoveOutcomes(move);
+    if(!outcomes.length)return evaluateBotPosition();
+    let total=0;
+    for(const outcome of outcomes){
+        const score=withBotPosition(()=>{
+            window.lastIntendedSquare=squareName(move.to[0],move.to[1]);
+            const all=getLegalMoves(move.from[0],move.from[1]);
+            const eligible=eligibleSlipDestinations(move.from,move.to,all);
+            window.lastSlipDetails={all,eligible};
+            applyLocalMove(move.from,outcome.to,outcome.promotion);
+            currentTurn=movingSide==="white"?"black":"white";
+            return depth>0?searchBotPosition(depth-1):evaluateBotPosition();
+        });
+        total+=score;
+    }
+    // Every eligible destination is equally likely under the current rules.
+    return total/outcomes.length;
+}
+function searchBotPosition(depth){
     if(depth<=0)return evaluateBotPosition();
     const movingSide=currentTurn,moves=allMovesFor(currentTurn);
     if(!moves.length)return evaluateBotPosition();
     const maximizing=movingSide==="white";
     let best=maximizing?-Infinity:Infinity;
     for(const move of moves){
-        const savedBoard=copyBoard(board),savedEp=localEnPassant;
-        const savedRights={...localCastlingRights},savedLastMove=lastMove;
-        const savedMoveCount=gameMoves.length,savedIntended=window.lastIntendedSquare;
-        applyLocalMove(move.from,move.to,"q");
-        currentTurn=movingSide==="white"?"black":"white";
-        const score=searchBotPosition(depth-1,alpha,beta);
-        currentTurn=movingSide;board=savedBoard;localEnPassant=savedEp;
-        localCastlingRights=savedRights;lastMove=savedLastMove;
-        gameMoves.length=savedMoveCount;window.lastIntendedSquare=savedIntended;
-        if(maximizing){best=Math.max(best,score);alpha=Math.max(alpha,best)}
-        else{best=Math.min(best,score);beta=Math.min(beta,best)}
-        if(beta<=alpha)break;
+        const score=scoreBotIntendedMove(move,depth-1);
+        if(maximizing)best=Math.max(best,score);
+        else best=Math.min(best,score);
     }
     return best;
 }
 function chooseBotMove(){
     const moves=allMovesFor(currentTurn);
     if(!moves.length)return null;
-    const depthByLevel={1:0,2:1,3:2,4:3};
+    // Search expected outcomes, not the idealised intended move. The two
+    // strongest tiers search one opponent reply as well as the bot's own slips.
+    const depthByLevel={1:0,2:1,3:1,4:2,5:2,6:2};
     const depth=depthByLevel[Number(botDifficulty)]??1;
     if(depth===0)return moves[Math.floor(Math.random()*moves.length)];
     const maximizing=currentTurn==="white";
     let bestScore=maximizing?-Infinity:Infinity,bestMoves=[];
     for(const move of moves){
-        const movingSide=currentTurn;
-        const savedBoard=copyBoard(board),savedEp=localEnPassant;
-        const savedRights={...localCastlingRights},savedLastMove=lastMove;
-        const savedMoveCount=gameMoves.length,savedIntended=window.lastIntendedSquare;
-        applyLocalMove(move.from,move.to,"q");
-        currentTurn=movingSide==="white"?"black":"white";
-        const score=searchBotPosition(depth-1,-Infinity,Infinity);
-        currentTurn=movingSide;board=savedBoard;localEnPassant=savedEp;
-        localCastlingRights=savedRights;lastMove=savedLastMove;
-        gameMoves.length=savedMoveCount;window.lastIntendedSquare=savedIntended;
+        const score=scoreBotIntendedMove(move,depth);
         const better=maximizing?score>bestScore:score<bestScore;
         if(better){bestScore=score;bestMoves=[move]}
-        else if(score===bestScore)bestMoves.push(move);
+        else if(Math.abs(score-bestScore)<0.000001)bestMoves.push(move);
     }
     return bestMoves[Math.floor(Math.random()*bestMoves.length)]||moves[0];
 }
