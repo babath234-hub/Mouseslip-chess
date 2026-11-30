@@ -649,36 +649,15 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
 
     @bp.get("/api/mega/survival/leaderboard")
     def survival_leaderboard():
-        try:
-            result = supabase.table("mouseslip_bot_game_results").select(
-                "player_id,survival_rounds,bot_difficulty,created_at"
-            ).eq("game_mode", "survival").gt("survival_rounds", 0).order(
-                "survival_rounds", desc=True
-            ).limit(200).execute()
-            best_by_player = {}
-            for row in result.data or []:
-                key = str(row["player_id"])
-                if key not in best_by_player:
-                    best_by_player[key] = {
-                        "player_id": key,
-                        "rounds_survived": row["survival_rounds"],
-                        "highest_difficulty": row["bot_difficulty"],
-                        "created_at": row["created_at"]
-                    }
-            records = sorted(
-                best_by_player.values(),
-                key=lambda row: (-int(row["rounds_survived"]), row["created_at"] or "")
-            )[:50]
-            ids = list({row["player_id"] for row in records})
-            names = {}
-            if ids:
-                players = supabase.table("players").select("id,username").in_("id", ids).execute()
-                names = {str(row["id"]): row["username"] for row in (players.data or [])}
-            for row in records:
-                row["username"] = names.get(str(row["player_id"]), "Player")
-            return jsonify({"records": records})
-        except Exception:
-            return db_error("loading survival leaderboard")
+        # Survival results are currently submitted by the browser. Until the
+        # server replays and validates every move, publishing these scores
+        # would allow fabricated records to appear on a public leaderboard.
+        # Keep the endpoint stable for the UI, but do not expose unverified data.
+        return jsonify({
+            "records": [],
+            "verified": False,
+            "message": "Survival leaderboards are temporarily unavailable while scores are being verified."
+        })
 
     @bp.get("/api/mega/leaderboard")
     def mega_leaderboard():
@@ -690,16 +669,10 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 stats = supabase.table("player_stats").select(
                     "player_id,wins,games_played,longest_win_streak"
                 ).order("wins", desc=True).limit(100).execute().data or []
-                all_bot_results = supabase.table("mouseslip_bot_game_results").select(
-                    "player_id,won"
-                ).limit(10000).execute().data or []
-                bot_totals = {}
-                for item in all_bot_results:
-                    key = str(item["player_id"])
-                    value = bot_totals.setdefault(key, {"games": 0, "wins": 0})
-                    value["games"] += 1
-                    value["wins"] += 1 if item.get("won") else 0
-                ids = list({str(row["player_id"]) for row in stats} | set(bot_totals))
+                # Public competitive standings use completed online matches only.
+                # Browser-reported bot results are useful for personal history,
+                # but are not independently verified and must not affect rankings.
+                ids = list({str(row["player_id"]) for row in stats})
                 players = supabase.table("players").select("id,username,rating").in_(
                     "id", ids
                 ).execute().data if ids else []
@@ -708,13 +681,12 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 rows = []
                 for player_id in ids:
                     stat = stat_by_id.get(player_id, {})
-                    bot = bot_totals.get(player_id, {"games": 0, "wins": 0})
                     rows.append({
                         "player_id": player_id,
                         "username": names.get(player_id, {}).get("username", "Player"),
                         "rating": names.get(player_id, {}).get("rating", 0),
-                        "wins": int(stat.get("wins", 0) or 0) + bot["wins"],
-                        "games": int(stat.get("games_played", 0) or 0) + bot["games"],
+                        "wins": int(stat.get("wins", 0) or 0),
+                        "games": int(stat.get("games_played", 0) or 0),
                         "streak": int(stat.get("longest_win_streak", 0) or 0)
                     })
             else:
@@ -730,9 +702,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 ).gte("created_at", start.isoformat()).order(
                     "created_at", desc=True
                 ).limit(2000).execute().data or []
-                bot_results = supabase.table("mouseslip_bot_game_results").select(
-                    "player_id,won,created_at"
-                ).gte("created_at", start.isoformat()).limit(2000).execute().data or []
+                # Only completed online matches count toward public standings.
                 tally = {}
                 for game in games:
                     winner = str(game.get("winner_id") or "")
@@ -745,12 +715,6 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                         player_id = str(game.get(key) or "")
                         if player_id:
                             tally.setdefault(player_id, {"wins": 0, "games": 0})["games"] += 1
-                for game in bot_results:
-                    player_id = str(game.get("player_id") or "")
-                    if player_id:
-                        item = tally.setdefault(player_id, {"wins": 0, "games": 0})
-                        item["games"] += 1
-                        item["wins"] += 1 if game.get("won") else 0
                 ids = list(tally)
                 players = supabase.table("players").select("id,username,rating").in_(
                     "id", ids
