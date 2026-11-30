@@ -62,3 +62,11 @@ assert ".insert(" not in survival_guard
 assert "check_player_achievements_fn" not in survival_guard
 assert survival_guard_start < save_route.index('.insert({')
 assert survival_guard_start < save_route.index('check_player_achievements_fn(')
+
+# Recent bot-game history must also omit unverified Survival rows.
+assert '"bot_recent_games": [' in source
+recent_start = source.index('"bot_recent_games": [')
+recent_end = source.index('"win_rates_by_bot_difficulty": [', recent_start)
+recent_section = source[recent_start:recent_end]
+assert 'for row in verified_bot_rows[:10]' in recent_section
+assert 'for row in bot_result_rows[:10]' not in recent_section

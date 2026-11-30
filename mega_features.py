@@ -1165,7 +1165,7 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                         "mouseslips": int(row.get("mouseslips", 0) or 0),
                         "created_at": row.get("created_at")
                     }
-                    for row in bot_result_rows[:10]
+                    for row in verified_bot_rows[:10]
                 ],
                 "win_rates_by_bot_difficulty": [
                     {**row, "win_rate": round((row["wins"] / row["games"]) * 100, 1) if row["games"] else 0}
