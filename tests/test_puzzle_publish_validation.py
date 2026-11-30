@@ -60,7 +60,29 @@ def test_rejects_illegal_opponent_reply():
     assert error and "opponent reply is not legal" in error
 
 
+
+
+def test_knight_slip_must_continue_in_intended_direction():
+    position = board_grid("7k/8/8/8/3N4/8/8/K7 w - - 0 1")
+    solution = [{
+        "intended": {"from": "d4", "to": "f5"},
+        "actual": {"from": "d4", "to": "e6"},
+    }]
+    assert validate_normal_chess_solution(position, "white", {}, solution) is None
+
+
+def test_knight_slip_cannot_go_behind():
+    position = board_grid("7k/8/8/8/3N4/8/8/K7 w - - 0 1")
+    solution = [{
+        "intended": {"from": "d4", "to": "f5"},
+        "actual": {"from": "d4", "to": "f3"},
+    }]
+    error = validate_normal_chess_solution(position, "white", {}, solution)
+    assert error and "eligible Mouseslip" in error
+
 if __name__ == "__main__":
+    test_knight_slip_must_continue_in_intended_direction()
+    test_knight_slip_cannot_go_behind()
     test_accepts_legal_nearby_rook_slip()
     test_rejects_legal_but_non_adjacent_rook_slip()
     test_rejects_illegal_intended_move()
