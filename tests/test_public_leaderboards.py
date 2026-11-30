@@ -1,0 +1,23 @@
+"""Prevent unverified browser-submitted bot results from affecting public rankings."""
+from pathlib import Path
+
+source = Path("mega_features.py").read_text(encoding="utf-8")
+survival_start = source.index('@bp.get("/api/mega/survival/leaderboard")')
+survival_end = source.index('@bp.get("/api/mega/leaderboard")', survival_start)
+survival_route = source[survival_start:survival_end]
+assert '"verified": False' in survival_route
+assert '"records": []' in survival_route
+assert 'mouseslip_bot_game_results' not in survival_route
+
+leaderboard_start = survival_end
+leaderboard_end = source.index('@bp.get("/api/mega/openings/progress")', leaderboard_start)
+leaderboard_route = source[leaderboard_start:leaderboard_end]
+assert 'mouseslip_bot_game_results' not in leaderboard_route
+assert 'completed online matches only' in leaderboard_route
+assert 'match_history' in leaderboard_route
+
+html = Path("templates/index.html").read_text(encoding="utf-8")
+assert 'if(data.verified===false)' in html
+assert 'Survival records are unavailable until scores can be verified.' in html
+
+print("Public competitive leaderboards exclude unverified bot results; survival standings remain unpublished until validation.")
