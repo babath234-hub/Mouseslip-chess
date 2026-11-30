@@ -29,3 +29,12 @@ assert '"survival_best_verified": False' in source
 assert html.count("Best reported Survival run") >= 2
 assert '"survival_best_verified": False' in source
 assert "Best Survival run" not in html
+
+
+# Browser-reported Survival sessions must not inflate ordinary bot-game stats.
+profile_start = source.index('@bp.get("/api/mega/profile/stats")') if '@bp.get("/api/mega/profile/stats")' in source else source.index('def create_mega_blueprint')
+profile_section = source[profile_start:]
+assert 'verified_bot_rows = [' in profile_section
+assert 'if row.get("game_mode") != "survival"' in profile_section
+assert 'verified_mode_results = [' in Path("app.py").read_text(encoding="utf-8")
+assert 'if item.get("game_mode") != "survival"' in Path("app.py").read_text(encoding="utf-8")
