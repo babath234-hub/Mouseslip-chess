@@ -3633,9 +3633,14 @@ async function loadMegaPeriodLeaderboard(){
 async function loadMegaSurvivalLeaderboard(){
     try{
         const data=await api("/api/mega/survival/leaderboard");
-        document.getElementById("megaSurvivalLeaderboard").innerHTML=(data.records||[]).map((r,i)=>`
+        const target=document.getElementById("megaSurvivalLeaderboard");
+        if(data.verified===false){
+            target.textContent=data.message||"Survival records are unavailable until scores can be verified.";
+            return;
+        }
+        target.innerHTML=(data.records||[]).map((r,i)=>`
             <div class="match-card">${i+1}. ${escapeHTML(r.username)} — ${r.rounds_survived} rounds</div>
-        `).join("")||"<p>No survival runs recorded yet.</p>";
+        `).join("")||"<p>No verified survival runs recorded yet.</p>";
     }catch(error){document.getElementById("megaSurvivalLeaderboard").textContent=error.message}
 }
 
