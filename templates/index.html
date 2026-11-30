@@ -2084,7 +2084,7 @@ function endLocalGame(winner,reason){
         }
         return;
     }
-    if(["bot","survival","dailyChallenge"].includes(gameMode)){
+    if(["bot","dailyChallenge"].includes(gameMode)){
         const playerMoves=gameMoves.filter(move=>move&&move.color===myColor);
         const slips=playerMoves.filter(move=>move.slipped).length;
         api("/api/mega/bot-results",{method:"POST",body:JSON.stringify({
