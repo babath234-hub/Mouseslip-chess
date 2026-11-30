@@ -1724,15 +1724,16 @@ function withBotPosition(callback){
         board:copyBoard(board),turn:currentTurn,ep:localEnPassant,
         rights:{...localCastlingRights},lastMove:lastMove,
         moveCount:gameMoves.length,intended:window.lastIntendedSquare,
-        slipDetails:window.lastSlipDetails
+        slipDetails:window.lastSlipDetails,suppress:suppressMoveListRender
     };
-    try{return callback()}
+    try{suppressMoveListRender=true;return callback()}
     finally{
         board=saved.board;currentTurn=saved.turn;localEnPassant=saved.ep;
         localCastlingRights=saved.rights;lastMove=saved.lastMove;
         gameMoves.length=saved.moveCount;
         window.lastIntendedSquare=saved.intended;
         window.lastSlipDetails=saved.slipDetails;
+        suppressMoveListRender=saved.suppress;
     }
 }
 function scoreBotIntendedMove(move,depth){
