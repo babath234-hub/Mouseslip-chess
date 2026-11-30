@@ -712,9 +712,15 @@ def player_profile(username):
         bot_results = supabase.table("mouseslip_bot_game_results").select(
             "id,game_mode,bot_difficulty,won,mouseslips,king_captures,survival_rounds,created_at"
         ).eq("player_id", str(player["id"])).order("created_at", desc=True).limit(500).execute().data or []
-        bot_games = len(bot_results)
-        bot_wins = sum(1 for item in bot_results if item.get("won"))
-        bot_slips = sum(int(item.get("mouseslips", 0) or 0) for item in bot_results)
+        # Survival outcomes are browser-reported and are not verified game results.
+        # Keep them out of ordinary bot-game totals and win-rate calculations.
+        verified_mode_results = [
+            item for item in bot_results
+            if item.get("game_mode") != "survival"
+        ]
+        bot_games = len(verified_mode_results)
+        bot_wins = sum(1 for item in verified_mode_results if item.get("won"))
+        bot_slips = sum(int(item.get("mouseslips", 0) or 0) for item in verified_mode_results)
         stats["games_played"] = int(stats.get("games_played", 0) or 0) + bot_games
         stats["wins"] = int(stats.get("wins", 0) or 0) + bot_wins
         stats["losses"] = max(0, stats["games_played"] - stats["wins"])
@@ -722,7 +728,7 @@ def player_profile(username):
         stats["mouseslips"] = int(stats.get("mouseslips", 0) or 0) + bot_slips
         stats["bot_games"] = bot_games
         stats["bot_win_rates"] = {}
-        for item in bot_results:
+        for item in verified_mode_results:
             key = str(item.get("bot_difficulty", 1))
             value = stats["bot_win_rates"].setdefault(key, {"games": 0, "wins": 0})
             value["games"] += 1
