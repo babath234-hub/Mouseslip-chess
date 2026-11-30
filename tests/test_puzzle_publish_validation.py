@@ -1,6 +1,10 @@
 """Test server-side validation of standard-chess puzzle lines."""
+import sys
+from pathlib import Path
+
 import chess
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mega_features import validate_normal_chess_solution
 
 
