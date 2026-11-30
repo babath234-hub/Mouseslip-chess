@@ -157,6 +157,17 @@ header{padding:12px;justify-content:center}
 .button-grid{grid-template-columns:1fr}
 #accountBar button{padding:8px 10px}
 }
+
+.position-editor{margin:12px 0 18px;padding:14px;border:1px solid #8887;border-radius:12px}
+.position-editor-toolbar,.position-editor-pieces{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 12px;align-items:center}
+.position-editor-piece{min-width:36px;min-height:38px;border:1px solid #8887;border-radius:7px;font-size:25px;cursor:pointer}
+.position-editor-piece.selected{outline:3px solid #4389df;outline-offset:1px}
+.position-editor-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(100%,440px);aspect-ratio:1;border:2px solid #555;overflow:hidden}
+.position-editor-square{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;border:0;padding:0;font-size:clamp(19px,5vw,39px);line-height:1;cursor:pointer}
+.position-editor-square.light{background:#eee2c5;color:#202020}.position-editor-square.dark{background:#779556;color:#202020}
+.position-editor-hint{font-size:.9em;opacity:.8;margin:8px 0 0}.position-editor-data{display:none!important}
+.editor-settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:12px 0}
+.editor-settings-grid label{display:flex;flex-direction:column;gap:5px}.editor-settings-grid .editor-check{flex-direction:row;align-items:center}
 </style>
 </head>
 <body>
@@ -193,7 +204,7 @@ header{padding:12px;justify-content:center}
             <button class="menu-button" onclick="showScreen('dailyScreen');loadDailyChallenge()">Daily Challenge<span>See today's challenge</span></button>
             <button class="menu-button" onclick="showScreen('rulesScreen')">How to Play<span>Learn the rules</span></button>
             <button class="menu-button" onclick="showScreen('academyScreen')">Mouseslip Academy<span>Lessons, strategy and examples</span></button>
-            <button class="menu-button" onclick="showScreen('megaHubScreen');loadMegaHub()">Mega Update Hub<span>Puzzles, custom presets, opening practice and collections</span></button>
+            <button class="menu-button" onclick="showScreen('megaHubScreen');loadMegaHub()">Extra Features<span>Puzzles, custom presets, opening practice and collections</span></button>
         </div>
     </div>
     <div class="panel">
@@ -224,7 +235,7 @@ header{padding:12px;justify-content:center}
     </div>
     
     <div class="panel">
-        <h2>Mouseslip Chess — Mega Update Hub</h2>
+        <h2>Extra Features</h2>
         <p>Explore the new training, puzzle, custom-game and collection tools. Puzzle content appears here when it has been published.</p>
         <div class="stat-grid">
             <div class="stat-card">Puzzle lives<strong id="megaPuzzleLives">10</strong></div>
@@ -245,7 +256,7 @@ header{padding:12px;justify-content:center}
         <label>Publish date (daily only; YYYY-MM-DD)</label><input id="megaPuzzleAdminDate" type="date">
         <label>Title</label><input id="megaPuzzleAdminTitle" maxlength="120">
         <label>Description</label><textarea id="megaPuzzleAdminDescription" rows="2"></textarea>
-        <label>Starting position (8 × 8 JSON board)</label><textarea id="megaPuzzleAdminBoard" rows="5">[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]]</textarea>
+        <label>Starting position</label><div id="megaPuzzlePositionEditor" class="position-editor"></div><textarea id="megaPuzzleAdminBoard" class="position-editor-data">[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]]</textarea>
         <label>Side to move</label><select id="megaPuzzleAdminSide"><option value="white">White</option><option value="black">Black</option></select>
         <label>Solution JSON</label><textarea id="megaPuzzleAdminSolution" rows="6" placeholder='[{"intended":{"from":"e2","to":"e4"},"actual":{"from":"e2","to":"e3"},"opponent_reply":{"from":"e7","to":"e5"}},{"intended":{"from":"g1","to":"f3"},"actual":{"from":"g1","to":"h3"}}]'></textarea>
         <label>Length in plies (2–8)</label><input id="megaPuzzleAdminPlies" type="number" min="2" max="8" value="4">
@@ -258,9 +269,8 @@ header{padding:12px;justify-content:center}
         <p>Save your own Mouseslip game settings for quick reuse.</p>
         <label>Preset name</label><input id="megaCustomTitle" maxlength="80" placeholder="My custom rules">
         <label>Visibility</label><select id="megaCustomVisibility"><option value="private">Private</option><option value="friends">Friends</option><option value="public">Public</option></select>
-        <label>Settings (JSON)</label><textarea id="megaCustomSettings" rows="4">{ "mouseslip": true, "king_capture": true, "difficulty": 2, "seconds": 300, "increment": 0 }</textarea>
-        <label>Optional starting board (8 rows of 8 piece codes; use "." for empty)</label>
-        <textarea id="megaCustomPosition" rows="5" placeholder='[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]]'></textarea>
+        <div class="editor-settings-grid"><label class="editor-check"><input id="megaSettingMouseslip" type="checkbox" checked> Enable Mouseslip</label><label class="editor-check"><input id="megaSettingKingCapture" type="checkbox" checked> King capture</label><label>Bot difficulty<select id="megaSettingDifficulty"><option value="1">Easy</option><option value="2" selected>Normal</option><option value="3">Hard</option><option value="4">Expert</option><option value="5">Master</option><option value="6">Grandmaster</option></select></label><label>Time control<select id="megaSettingSeconds"><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option><option value="900">15 minutes</option><option value="1800">30 minutes</option></select></label><label>Increment (seconds)<select id="megaSettingIncrement"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="10">10</option></select></label><label>Side to move<select id="megaSettingSide"><option value="white">White</option><option value="black">Black</option></select></label></div><textarea id="megaCustomSettings" class="position-editor-data">{ "mouseslip": true, "king_capture": true, "difficulty": 2, "seconds": 300, "increment": 0 }</textarea>
+        <label>Starting position (optional)</label><div id="megaCustomPositionEditor" class="position-editor"></div><textarea id="megaCustomPosition" class="position-editor-data"></textarea>
         <button class="primary" onclick="saveMegaCustomGame()">Save preset</button>
         <div id="megaCustomMessage"></div>
         <div id="megaCustomGames"><p>Your saved presets will appear here.</p></div>
@@ -3511,6 +3521,22 @@ async function loadMegaHub(){
         await loadMegaProfileStats();
     }catch(error){document.getElementById("megaPuzzleStatus").textContent=error.message}
 }
+
+const positionEditorGlyphs={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟",".":""};
+const positionEditorPalette=["K","Q","R","B","N","P","k","q","r","b","n","p","."];
+const positionEditorState={};
+function positionEditorStandardBoard(){return [["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]];}
+function positionEditorValidBoard(b){return Array.isArray(b)&&b.length===8&&b.every(row=>Array.isArray(row)&&row.length===8&&row.every(p=>Object.prototype.hasOwnProperty.call(positionEditorGlyphs,p)));}
+function positionEditorInit(id,textareaId,optional){const host=document.getElementById(id),data=document.getElementById(textareaId);if(!host||!data)return;let board=positionEditorStandardBoard();if(data.value.trim()){try{const b=JSON.parse(data.value);if(positionEditorValidBoard(b))board=b;}catch(e){}}positionEditorState[id]={board:board,selected:"P",textareaId:textareaId,optional:optional,active:!optional||!!data.value.trim()};positionEditorRender(id);}
+function positionEditorRender(id){const host=document.getElementById(id),st=positionEditorState[id];if(!host||!st)return;const tools=positionEditorPalette.map(p=>'<button type="button" class="position-editor-piece '+(st.selected===p?'selected':'')+'" title="'+(p==="."?"Erase":p)+'" onclick="positionEditorChoose(\''+id+'\',\''+p+'\')">'+(positionEditorGlyphs[p]||"⌫")+'</button>').join("");const squares=st.board.map((row,r)=>row.map((p,c)=>'<button type="button" class="position-editor-square '+((r+c)%2===0?'light':'dark')+'" aria-label="'+String.fromCharCode(97+c)+(8-r)+'" onclick="positionEditorPlace(\''+id+'\','+r+','+c+')">'+(positionEditorGlyphs[p]||"")+'</button>').join("")).join("");host.innerHTML='<div class="position-editor-toolbar"><strong>Select a piece, then click a square</strong><button type="button" class="secondary" onclick="positionEditorClear(\''+id+'\')">Clear board</button><button type="button" class="secondary" onclick="positionEditorReset(\''+id+'\')">Standard position</button>'+(st.optional?'<button type="button" class="secondary" onclick="positionEditorNoCustom(\''+id+'\')">No custom position</button>':'')+'</div><div class="position-editor-pieces">'+tools+'</div><div class="position-editor-board">'+squares+'</div><p class="position-editor-hint">Choose a piece above and click a square to place it. Choose ⌫ to erase.</p>';const data=document.getElementById(st.textareaId);if(data&&(!st.optional||st.active))data.value=JSON.stringify(st.board);}
+function positionEditorChoose(id,p){const st=positionEditorState[id];if(!st)return;st.selected=p;positionEditorRender(id);}
+function positionEditorPlace(id,r,c){const st=positionEditorState[id];if(!st)return;st.active=true;st.board[r][c]=st.selected;positionEditorRender(id);}
+function positionEditorClear(id){const st=positionEditorState[id];if(!st)return;st.active=true;st.board=Array.from({length:8},()=>Array(8).fill("."));positionEditorRender(id);}
+function positionEditorReset(id){const st=positionEditorState[id];if(!st)return;st.active=true;st.board=positionEditorStandardBoard();positionEditorRender(id);}
+function positionEditorNoCustom(id){const st=positionEditorState[id];if(!st)return;st.active=false;st.board=positionEditorStandardBoard();const data=document.getElementById(st.textareaId);if(data)data.value="";positionEditorRender(id);if(data)data.value="";}
+function syncMegaCustomSettings(){const value={mouseslip:document.getElementById("megaSettingMouseslip").checked,king_capture:document.getElementById("megaSettingKingCapture").checked,difficulty:Number(document.getElementById("megaSettingDifficulty").value),seconds:Number(document.getElementById("megaSettingSeconds").value),increment:Number(document.getElementById("megaSettingIncrement").value),side_to_move:document.getElementById("megaSettingSide").value};document.getElementById("megaCustomSettings").value=JSON.stringify(value);return value;}
+document.addEventListener("DOMContentLoaded",function(){positionEditorInit("megaPuzzlePositionEditor","megaPuzzleAdminBoard",false);positionEditorInit("megaCustomPositionEditor","megaCustomPosition",true);});
+
 async function publishMegaPuzzle(){
     if(!currentUser?.is_admin)return;
     try{
@@ -3545,7 +3571,7 @@ async function loadMegaCustomGames(){
 async function saveMegaCustomGame(){
     if(!requireLogin())return;
     try{
-        const settings=JSON.parse(document.getElementById("megaCustomSettings").value||"{}");
+        const settings=syncMegaCustomSettings();
         const data=await api("/api/mega/custom-games",{method:"POST",body:JSON.stringify({
             title:document.getElementById("megaCustomTitle").value.trim(),
             visibility:document.getElementById("megaCustomVisibility").value,settings,
