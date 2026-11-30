@@ -1145,7 +1145,7 @@ async function viewPublicProfile(username){
             ["Mouseslips",stats.mouseslips||0],["Normal moves",stats.normal_moves||0],
             ["Slipped captures",stats.slipped_captures||0],
             ["Bot games",stats.bot_games||0],["Overall win rate",(stats.win_rate||0)+"%"],
-            ["Best Survival run",stats.survival_best_round||0],
+            ["Best reported Survival run",stats.survival_best_round||0],
             ["Puzzle streak",stats.puzzle_current_streak||0],["Longest puzzle streak",stats.puzzle_longest_streak||0]
         ];
         Object.entries(stats.bot_win_rates||{}).forEach(([difficulty,row])=>{
@@ -2645,7 +2645,7 @@ async function loadMyProfile(){
             ["Most mouseslips in one game",statistics.max_mouseslips_in_game||0],
             ["Games with a mouseslip",statistics.games_with_mouseslip||0],
             ["Bot games",megaStats.bot_games||0],
-            ["Best Survival run",megaStats.survival_best_round||0],
+            ["Best reported Survival run",megaStats.survival_best_round||0],
             ["Current daily puzzle streak",megaStats.puzzle_current_streak||0],
             ["Longest daily puzzle streak",megaStats.puzzle_longest_streak||0]
         ];
