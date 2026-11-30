@@ -48,3 +48,17 @@ assert 'if mode == "survival":' in save_route
 assert 'server-side verification is available' in save_route
 assert '}), 409' in save_route
 assert 'if(["bot","dailyChallenge"].includes(gameMode))' in html
+
+# Survival submissions must be rejected before persistence or achievement updates.
+save_route_start = source.index('@bp.post("/api/mega/bot-results")')
+save_route_end = source.index('@bp.get("/api/mega/bot-results/<result_id>")', save_route_start)
+save_route = source[save_route_start:save_route_end]
+survival_guard_start = save_route.index('if mode == "survival":')
+survival_guard_end = save_route.index('player_moves =', survival_guard_start)
+survival_guard = save_route[survival_guard_start:survival_guard_end]
+assert "return jsonify(" in survival_guard
+assert "}), 409" in survival_guard
+assert ".insert(" not in survival_guard
+assert "check_player_achievements_fn" not in survival_guard
+assert survival_guard_start < save_route.index('.insert({')
+assert survival_guard_start < save_route.index('check_player_achievements_fn(')
