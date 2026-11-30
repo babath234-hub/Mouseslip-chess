@@ -38,3 +38,4 @@ assert 'verified_bot_rows = [' in profile_section
 assert 'if row.get("game_mode") != "survival"' in profile_section
 assert 'verified_mode_results = [' in Path("app.py").read_text(encoding="utf-8")
 assert 'if item.get("game_mode") != "survival"' in Path("app.py").read_text(encoding="utf-8")
+assert 'stats["survival_best_verified"] = False' in Path("app.py").read_text(encoding="utf-8")
