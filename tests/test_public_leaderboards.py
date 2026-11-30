@@ -24,3 +24,8 @@ print("Public competitive leaderboards exclude unverified bot results; survival 
 
 # Personal Survival history is browser-reported, not server-verified.
 assert '"survival_best_verified": False' in source
+
+# Browser-reported Survival history must never be presented as a verified record.
+assert html.count("Best reported Survival run") >= 2
+assert '"survival_best_verified": False' in source
+assert "Best Survival run" not in html
