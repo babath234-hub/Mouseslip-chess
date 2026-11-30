@@ -32,6 +32,8 @@ jobs:
           PY
       - name: Validate seeded puzzle solutions
         run: python tests/test_puzzle_seeds.py
+      - name: Check Academy verified-game claims
+        run: python tests/test_academy_claims.py
       - name: Prevent unverified bot results from entering public leaderboards
         run: python tests/test_public_leaderboards.py
       - name: Validate Mouseslip-aware bot search
