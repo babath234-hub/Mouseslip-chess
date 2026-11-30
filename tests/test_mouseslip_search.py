@@ -22,7 +22,8 @@ assert "depthByLevel={1:0,2:1,3:1,4:2,5:2,6:2}" in search
 restore = section("function withBotPosition(callback){", "function scoreBotIntendedMove(move,depth){")
 for state in ("board:copyBoard(board)", "turn:currentTurn", "ep:localEnPassant",
               "rights:{...localCastlingRights}", "moveCount:gameMoves.length",
-              "board=saved.board", "currentTurn=saved.turn",
+              "suppress:suppressMoveListRender", "suppressMoveListRender=true",
+              "suppressMoveListRender=saved.suppress", "board=saved.board", "currentTurn=saved.turn",
               "gameMoves.length=saved.moveCount"):
     assert state in restore, f"Bot search must preserve game state: {state}"
 
