@@ -9,6 +9,94 @@ from flask import Blueprint, jsonify, request
 import chess
 
 
+def validate_normal_chess_solution(starting_position, side_to_move, castling_rights, solution):
+    """Return an error for an invalid standard-chess puzzle line, else None."""
+    try:
+        board = chess.Board(None)
+        for row in range(8):
+            for col in range(8):
+                symbol = starting_position[row][col]
+                if symbol != ".":
+                    board.set_piece_at(
+                        chess.square(col, 7 - row), chess.Piece.from_symbol(symbol)
+                    )
+        board.turn = side_to_move == "white"
+        rights = castling_rights or {}
+        board.castling_rights = 0
+        if rights.get("white_kingside"):
+            board.castling_rights |= chess.BB_H1
+        if rights.get("white_queenside"):
+            board.castling_rights |= chess.BB_A1
+        if rights.get("black_kingside"):
+            board.castling_rights |= chess.BB_H8
+        if rights.get("black_queenside"):
+            board.castling_rights |= chess.BB_A8
+        if not board.is_valid():
+            return "Starting position is not valid under standard chess rules."
+
+        for index, step in enumerate(solution, start=1):
+            intended_data = step.get("intended", {})
+            actual_data = step.get("actual", {})
+            intended_uci = (
+                str(intended_data.get("from", "")).lower()
+                + str(intended_data.get("to", "")).lower()
+                + str(intended_data.get("promotion", "")).lower()
+            )
+            actual_uci = (
+                str(actual_data.get("from", "")).lower()
+                + str(actual_data.get("to", "")).lower()
+                + str(actual_data.get("promotion", "")).lower()
+            )
+            intended = chess.Move.from_uci(intended_uci)
+            actual = chess.Move.from_uci(actual_uci)
+            if intended.from_square != actual.from_square:
+                return f"Puzzle step {index}: intended and slipped moves must use the same piece."
+            legal_moves = list(board.legal_moves)
+            if intended not in legal_moves or actual not in legal_moves:
+                return f"Puzzle step {index}: intended and actual moves must both be legal."
+            piece = board.piece_at(actual.from_square)
+            start_row = 7 - chess.square_rank(actual.from_square)
+            intended_row = 7 - chess.square_rank(intended.to_square)
+            intended_col = chess.square_file(intended.to_square)
+            if piece.piece_type == chess.KNIGHT:
+                direction = (intended_row > start_row) - (intended_row < start_row)
+                alternatives = [
+                    move.to_square for move in legal_moves
+                    if move.from_square == actual.from_square
+                    and move.to_square != intended.to_square
+                    and ((7 - chess.square_rank(move.to_square) > start_row)
+                         - (7 - chess.square_rank(move.to_square) < start_row)) == direction
+                ]
+            else:
+                alternatives = [
+                    move.to_square for move in legal_moves
+                    if move.from_square == actual.from_square
+                    and move.to_square != intended.to_square
+                    and abs((7 - chess.square_rank(move.to_square)) - intended_row) <= 1
+                    and abs(chess.square_file(move.to_square) - intended_col) <= 1
+                ]
+            if alternatives and actual.to_square not in alternatives:
+                return f"Puzzle step {index}: actual move is not an eligible Mouseslip destination."
+            if not alternatives and actual.to_square != intended.to_square:
+                return f"Puzzle step {index}: no eligible Mouseslip exists for this move."
+
+            board.push(actual)
+            reply_data = step.get("opponent_reply") or step.get("reply")
+            if reply_data:
+                reply_uci = (
+                    str(reply_data.get("from", "")).lower()
+                    + str(reply_data.get("to", "")).lower()
+                    + str(reply_data.get("promotion", "")).lower()
+                )
+                reply = chess.Move.from_uci(reply_uci)
+                if reply not in board.legal_moves:
+                    return f"Puzzle step {index}: opponent reply is not legal."
+                board.push(reply)
+        return None
+    except (ValueError, KeyError, TypeError, chess.InvalidMoveError):
+        return "Puzzle solution contains an invalid chess move."
+
+
 def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves_fn, apply_move_fn, update_castling_rights_fn, piece_color_fn, check_player_achievements_fn):
     bp = Blueprint("mega_features", __name__)
     riyadh = ZoneInfo("Asia/Riyadh")
@@ -222,6 +310,12 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                     return jsonify({"error": "Each solution step needs intended and actual moves."}), 400
                 if not step.get("opponent_reply") and step is not solution[-1]:
                     return jsonify({"error": "Every non-final player move needs an opponent_reply."}), 400
+            if puzzle_type == "normal_chess":
+                validation_error = validate_normal_chess_solution(
+                    board, side, castling_rights, solution
+                )
+                if validation_error:
+                    return jsonify({"error": validation_error}), 400
             published_date = data.get("published_date")
             if puzzle_type == "daily_mouseslip":
                 published_date = str(published_date or datetime.now(riyadh).date().isoformat())
