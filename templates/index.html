@@ -1714,7 +1714,7 @@ function botMoveOutcomes(move){
     for(const destination of actualDestinations){
         const promotes=piece.toLowerCase()==="p"&&(destination[0]===0||destination[0]===7);
         // A promotion request can slip to any of the other three piece types.
-        const promotions=promotes?["q","r","b","n"]:["q"];
+        const promotions=promotes?["r","b","n"]:["q"];
         for(const promotion of promotions)outcomes.push({to:destination,promotion});
     }
     return outcomes;
