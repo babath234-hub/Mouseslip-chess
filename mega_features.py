@@ -982,11 +982,17 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             bot_result_rows = supabase.table("mouseslip_bot_game_results").select(
                 "id,game_mode,bot_difficulty,player_color,won,mouseslips,survival_rounds,moves,starting_position,starting_side,created_at"
             ).eq("player_id", player_id).order("created_at", desc=True).limit(500).execute().data or []
-            bot_games = len(bot_result_rows)
-            bot_wins = sum(1 for row in bot_result_rows if row.get("won"))
-            bot_slips = sum(int(row.get("mouseslips", 0) or 0) for row in bot_result_rows)
+            # Survival scores are browser-reported, not verified games.
+            # Exclude them from bot totals, win rates, and move-derived aggregates.
+            verified_bot_rows = [
+                row for row in bot_result_rows
+                if row.get("game_mode") != "survival"
+            ]
+            bot_games = len(verified_bot_rows)
+            bot_wins = sum(1 for row in verified_bot_rows if row.get("won"))
+            bot_slips = sum(int(row.get("mouseslips", 0) or 0) for row in verified_bot_rows)
             bot_by_difficulty = {}
-            for row in bot_result_rows:
+            for row in verified_bot_rows:
                 saved_moves = row.get("moves") or []
                 if isinstance(saved_moves, str):
                     import json
