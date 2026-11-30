@@ -604,6 +604,14 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 return jsonify({"error": "Move history is invalid."}), 400
             if mode not in ("bot", "training", "survival", "dailyChallenge"):
                 return jsonify({"error": "Invalid game mode."}), 400
+            if mode == "survival":
+                # Do not persist browser-reported Survival outcomes as records.
+                # Competitive Survival stays disabled until server-side replay
+                # validation is implemented.
+                return jsonify({
+                    "error": "Survival results are not being recorded until server-side verification is available.",
+                    "verified": False
+                }), 409
             if not isinstance(difficulty, int) or not 1 <= difficulty <= 6:
                 return jsonify({"error": "Bot difficulty must be between 1 and 6."}), 400
             if player_color not in ("white", "black") or not isinstance(won, bool):
