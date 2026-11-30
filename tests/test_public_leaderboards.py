@@ -39,3 +39,12 @@ assert 'if row.get("game_mode") != "survival"' in profile_section
 assert 'verified_mode_results = [' in Path("app.py").read_text(encoding="utf-8")
 assert 'if item.get("game_mode") != "survival"' in Path("app.py").read_text(encoding="utf-8")
 assert 'stats["survival_best_verified"] = False' in Path("app.py").read_text(encoding="utf-8")
+
+# Browser-submitted Survival results must be rejected, not stored as records.
+save_route_start = source.index('@bp.post("/api/mega/bot-results")')
+save_route_end = source.index('@bp.get("/api/mega/bot-results/<result_id>")', save_route_start)
+save_route = source[save_route_start:save_route_end]
+assert 'if mode == "survival":' in save_route
+assert 'server-side verification is available' in save_route
+assert '}), 409' in save_route
+assert 'if(["bot","dailyChallenge"].includes(gameMode))' in html
