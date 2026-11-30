@@ -27,4 +27,10 @@ for state in ("board:copyBoard(board)", "turn:currentTurn", "ep:localEnPassant",
               "gameMoves.length=saved.moveCount"):
     assert state in restore, f"Bot search must preserve game state: {state}"
 
-print("Bot search evaluates eligible slip destinations, promotion outcomes and restores the live game state.")
+analysis = section("function mouseslipVariantEvaluation(position,sideToMove){", "async function analyseReplay(){")
+assert "scoreBotIntendedMove(move,0)" in analysis
+assert ".slice(0,6)" in analysis
+assert "scoreBotIntendedMove(candidate.move,2)" in analysis
+assert 'const maximizing=sideToMove==="white"' in analysis
+
+print("Bot search evaluates slip and promotion outcomes, restores live state, and replay analysis uses a bounded two-ply variant search.")
