@@ -21,3 +21,6 @@ assert 'if(data.verified===false)' in html
 assert 'Survival records are unavailable until scores can be verified.' in html
 
 print("Public competitive leaderboards exclude unverified bot results; survival standings remain unpublished until validation.")
+
+# Personal Survival history is browser-reported, not server-verified.
+assert '"survival_best_verified": False' in source
