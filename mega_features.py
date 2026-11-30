@@ -93,7 +93,7 @@ def validate_normal_chess_solution(starting_position, side_to_move, castling_rig
                     return f"Puzzle step {index}: opponent reply is not legal."
                 board.push(reply)
         return None
-    except (ValueError, KeyError, TypeError, chess.InvalidMoveError):
+    except (ValueError, KeyError, TypeError, AttributeError, chess.InvalidMoveError):
         return "Puzzle solution contains an invalid chess move."
 
 
