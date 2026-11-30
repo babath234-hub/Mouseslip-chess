@@ -2821,8 +2821,21 @@ function mouseslipVariantEvaluation(position,sideToMove){
         lastMove=null;gameMoves=[];
         window.lastIntendedSquare=null;window.lastSlipDetails=null;
         suppressMoveListRender=true;
-        // One-ply search uses Mouseslip's own move generator and king-capture evaluation.
-        return searchBotPosition(1,-Infinity,Infinity);
+        // Use a bounded two-ply Mouseslip search. First rank all intended moves
+        // by their expected slip outcome, then search the strongest six through
+        // every equally likely slip outcome and the opponent's reply.
+        const maximizing=sideToMove==="white";
+        const candidates=allMovesFor(sideToMove).map(move=>({
+            move,
+            score:scoreBotIntendedMove(move,0)
+        })).sort((a,b)=>maximizing?b.score-a.score:a.score-b.score).slice(0,6);
+        if(!candidates.length)return evaluateBotPosition();
+        let best=maximizing?-Infinity:Infinity;
+        for(const candidate of candidates){
+            const score=scoreBotIntendedMove(candidate.move,2);
+            best=maximizing?Math.max(best,score):Math.min(best,score);
+        }
+        return best;
     }finally{
         board=saved.board;currentTurn=saved.turn;localEnPassant=saved.ep;
         localCastlingRights=saved.rights;lastMove=saved.lastMove;gameMoves=saved.moves;
