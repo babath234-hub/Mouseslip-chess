@@ -2895,7 +2895,7 @@ async function analyseReplay(){
             status.textContent="Analysing position "+(ply+1)+" of "+replayStates.length+"...";
             const fen=replayBoardToAnalysisFen(position,ply);
             const engineResult=await new Promise((resolve,reject)=>{
-                let latest=null,bestMove=null;
+                let latest=null;
                 const timer=setTimeout(()=>reject(new Error("Stockfish analysis timed out at position "+(ply+1)+".")),15000);
                 worker.onmessage=event=>{
                     const line=String(event.data||"").trim();
@@ -2904,40 +2904,37 @@ async function analyseReplay(){
                         if(match)latest=analysisScoreToNumber(match[1],match[2]);
                     }else if(line.startsWith("bestmove ")){
                         clearTimeout(timer);
-                        bestMove=line.split(/\s+/)[1]||null;
-                        resolve({score:latest,bestMove});
+                        resolve({score:latest,bestMove:line.split(/\s+/)[1]||null});
                     }
                 };
                 worker.postMessage("position fen "+fen);
-                worker.postMessage("go depth 8");
+                worker.postMessage("go depth 10");
             });
             const sideToMove=ply%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
             scores.push(engineResult.score===null?null:engineResult.score*(sideToMove==="white"?1:-1));
             bestMoves.push(engineResult.bestMove);
         }
 
-        // Supplement Stockfish's standard-chess baseline with a one-ply search
-        // using Mouseslip's own legal-move generator and king-capture scoring.
+        // This separate estimate uses the actual Mouseslip move generator. It is
+        // deliberately labelled as an estimate, not as a full variant engine.
         const variantScores=[];
         for(let ply=0;ply<replayStates.length;ply++){
             const position=replayStates[ply];
-            const hasWhiteKing=position.some(row=>row.includes("K"));
-            const hasBlackKing=position.some(row=>row.includes("k"));
-            if(!hasWhiteKing||!hasBlackKing){variantScores.push(null);continue;}
+            if(!position.some(row=>row.includes("K"))||!position.some(row=>row.includes("k"))){
+                variantScores.push(null);continue;
+            }
             const side=ply%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
             variantScores.push(mouseslipVariantEvaluation(position,side)/100);
         }
 
-        // Evaluate the saved no-slip position for every slipped move.
-        // Both values are standard-chess estimates; the variant caveat remains visible.
         const intendedScores={};
         for(let index=0;index<replayMoves.length;index++){
             const move=replayMoves[index]||{};
-            const position=move.intended_fen_board;
-            if(!move.slipped||!Array.isArray(position)||position.length!==8)continue;
-            if(!position.some(row=>row.includes("K"))||!position.some(row=>row.includes("k")))continue;
-            status.textContent="Comparing slipped and intended positions...";
-            const fen=replayBoardToAnalysisFen(position,index+1);
+            const intendedPosition=move.intended_fen_board;
+            if(!move.slipped||!Array.isArray(intendedPosition)||intendedPosition.length!==8)continue;
+            if(!intendedPosition.some(row=>row.includes("K"))||!intendedPosition.some(row=>row.includes("k")))continue;
+            status.textContent="Comparing actual mouseslip moves with intended destinations...";
+            const fen=replayBoardToAnalysisFen(intendedPosition,index+1);
             const score=await new Promise((resolve,reject)=>{
                 let latest=null;
                 const timer=setTimeout(()=>reject(new Error("No-slip comparison timed out.")),15000);
@@ -2951,7 +2948,7 @@ async function analyseReplay(){
                     }
                 };
                 worker.postMessage("position fen "+fen);
-                worker.postMessage("go depth 8");
+                worker.postMessage("go depth 10");
             });
             const mover=index%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white");
             const sideToMove=mover==="white"?"black":"white";
@@ -2960,59 +2957,80 @@ async function analyseReplay(){
 
         const pieceNames={p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"};
         const rows=[];
-        let analysed=0,blunders=0,mistakes=0,inaccuracies=0,brilliantDespiteSlips=0;
+        let analysed=0,bestCount=0,excellent=0,good=0,blunders=0,mistakes=0,inaccuracies=0,slippedCount=0;
+        const graphValues=scores.filter(value=>value!==null&&Number.isFinite(value));
+        const graphMax=Math.max(3,...graphValues.map(value=>Math.abs(value)));
+        const graphBars=scores.map((value,index)=>{
+            if(value===null)return '<span title="King captured / position not evaluated" class="review-graph-gap"></span>';
+            const height=Math.max(3,Math.round(Math.min(100,Math.abs(value)/graphMax*100)));
+            const positive=value>=0;
+            return '<span title="Position '+index+': '+(positive?"+":"")+value.toFixed(1)+' for White" class="review-graph-bar '+(positive?"white-edge":"black-edge")+'" style="height:'+height+'%"></span>';
+        }).join("");
         for(let index=0;index<replayMoves.length;index++){
             const move=replayMoves[index]||{};
             const before=scores[index],after=scores[index+1];
-            const mover=index%2===0?"White":"Black";
+            const mover=(index%2===0?replayStartingSide:(replayStartingSide==="white"?"black":"white"));
+            const moverName=mover==="white"?"White":"Black";
             const piece=pieceNames[String(move.piece||"").toLowerCase()]||"Piece";
-            let label="Not evaluated",loss=null;
-            if(move.captured_piece&&String(move.captured_piece).toLowerCase()==="k"){
-                label="King capture";
-            }else if(before!==null&&after!==null){
-                loss=mover==="White"?before-after:after-before;
+            const actualFrom=move.from||"?",actualTo=move.to||"?";
+            const capturedKing=String(move.captured_piece||"").toLowerCase()==="k"||
+                (replayStates[index+1]&&!(replayStates[index+1].some(row=>row.includes(mover==="white"?"k":"K"))));
+            let label="Not evaluated",explanation="The engine could not evaluate this position.";
+            let loss=null;
+            if(capturedKing){
+                label="Best move";
+                explanation="You captured the opponent’s king! That wins the Mouseslip game.";
+                bestCount++;
                 analysed++;
-                if(loss>=3){label="Blunder";blunders++;}
-                else if(loss>=1.5){label="Mistake";mistakes++;}
-                else if(loss>=0.7){label="Inaccuracy";inaccuracies++;}
-                else label="Good move";
+            }else if(before!==null&&after!==null){
+                loss=mover==="white"?before-after:after-before;
+                analysed++;
+                if(loss<=0.15){label="Best move";bestCount++;explanation="This was the engine’s top-level evaluation result for the position.";}
+                else if(loss<=0.4){label="Excellent";excellent++;explanation="The move kept almost all of the position’s evaluation.";}
+                else if(loss<=0.8){label="Good move";good++;explanation="A sound move with only a small estimated change in the position.";}
+                else if(loss<=1.5){label="Inaccuracy";inaccuracies++;explanation="This gave away some of the position’s advantage. Look for a move that keeps more pressure or improves a piece.";}
+                else if(loss<=3){label="Mistake";mistakes++;explanation="This noticeably worsened the position. Compare the suggested move with the move played.";}
+                else{label="Blunder";blunders++;explanation="This caused a large evaluation swing. Check whether a piece or important opportunity was left exposed.";}
             }
-            const evalText=after===null?"—":(after>0?"+":"")+after.toFixed(1);
+            const evalText=after===null?"Not evaluated":(after>0?"+":"")+after.toFixed(1);
             const best=bestMoves[index]||"";
-            const bestText=/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best)?" · Stockfish best move: "+best.slice(0,2)+" → "+best.slice(2,4)+(best.length>4?"="+best[4].toUpperCase():""):"";
-            const slipText=move.slipped?" · Mouseslip (intended "+(move.intended_to||"?")+")":"";
-            let slipImpact=null,slipImpactText="";
-            if(move.slipped&&intendedScores[index]!==undefined&&intendedScores[index]!==null&&after!==null){
-                const actualForMover=-after,intendedForMover=-intendedScores[index];
-                slipImpact=intendedForMover-actualForMover;
-                if(slipImpact>=1.5){label+=" · Unlucky mouseslip";slipImpactText=" Slip cost: "+slipImpact.toFixed(1)+" pawns.";}
-                else if(slipImpact<=-1.5){label+=" · Fortunate mouseslip";slipImpactText=" Slip gained: "+Math.abs(slipImpact).toFixed(1)+" pawns.";}
-                else slipImpactText=" Slip impact: "+slipImpact.toFixed(1)+" pawns.";
-                if(intendedForMover>=3&&actualForMover>=1.5){
-                    label+=" · Brilliant idea despite mouseslip (heuristic)";
-                    brilliantDespiteSlips++;
-                }
+            const bestText=/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best)?"Stockfish suggestion: "+best.slice(0,2)+" → "+best.slice(2,4)+(best.length>4?"="+best[4].toUpperCase():"")+".":"";
+            const slipText=move.slipped?"Mouseslip: you intended "+(move.intended_to||"an unknown square")+" but the move actually landed on "+actualTo+".":"";
+            let slipImpactText="";
+            if(move.slipped){
+                slippedCount++;
+                if(intendedScores[index]!==undefined&&intendedScores[index]!==null&&after!==null){
+                    const actualForMover=(mover==="white"?after:-after);
+                    const intendedForMover=(mover==="white"?intendedScores[index]:-intendedScores[index]);
+                    const impact=intendedForMover-actualForMover;
+                    slipImpactText=impact>=0.15?"The slip is estimated to have cost "+impact.toFixed(1)+" pawns.":impact<=-0.15?"The slipped destination is estimated to have gained "+Math.abs(impact).toFixed(1)+" pawns.":"The intended and actual destinations had similar estimated evaluations.";
+                }else slipImpactText="The slip impact could not be compared by the standard-chess engine.";
             }
             const variantBefore=variantScores[index],variantAfter=variantScores[index+1];
             let variantText="";
-            if(variantBefore!==null&&variantBefore!==undefined&&variantAfter!==null&&variantAfter!==undefined){
-                const change=mover==="White"?variantAfter-variantBefore:variantBefore-variantAfter;
-                variantText=" Mouseslip one-ply estimate: "+(change>0?"+":"")+change.toFixed(1)+" pawns for the mover.";
+            if(!capturedKing&&variantBefore!==null&&variantBefore!==undefined&&variantAfter!==null&&variantAfter!==undefined){
+                const change=mover==="white"?variantAfter-variantBefore:variantBefore-variantAfter;
+                variantText=" Mouseslip estimate: "+(change>0?"+":"")+change.toFixed(1)+" pawns for the mover.";
             }
             const eligible=Array.isArray(move.eligible_destinations)?move.eligible_destinations:[];
             const odds=Number(move.slip_probability||0);
-            const eligibleText=eligible.length?" Eligible alternatives: "+eligible.join(", ")+". Each: "+(odds*100).toFixed(1)+"%.":"";
-            rows.push("<div class=\"match-card\"><strong>Move "+(index+1)+" · "+mover+" "+piece+": "+escapeHTML(move.from||"?")+" → "+escapeHTML(move.to||"?")+"</strong><p>"+escapeHTML(label)+" · Stockfish: "+escapeHTML(evalText)+escapeHTML(variantText)+escapeHTML(bestText)+escapeHTML(slipText)+escapeHTML(slipImpactText)+escapeHTML(eligibleText)+"</p></div>");
+            const eligibleText=eligible.length?"Possible slip destinations: "+eligible.join(", ")+(odds>0?". Recorded chance per destination: "+(odds*100).toFixed(1)+"%.":"."):"";
+            const detail=[explanation,bestText,slipText,slipImpactText,eligibleText].filter(Boolean).join(" ");
+            rows.push('<article class="match-card review-move-card"><div class="review-move-heading"><strong>Move '+(index+1)+' · '+moverName+' '+piece+': '+escapeHTML(actualFrom)+' → '+escapeHTML(actualTo)+'</strong><span class="review-grade">'+escapeHTML(label)+'</span></div><p>'+escapeHTML(detail)+'</p><small>Position after move: '+escapeHTML(evalText)+' from White’s perspective.'+escapeHTML(variantText)+'</small></article>');
         }
-        results.innerHTML="<div class=\"stat-grid\">"+
-            "<div class=\"stat-card\">Analysed<strong>"+analysed+"</strong></div>"+
-            "<div class=\"stat-card\">Inaccuracies<strong>"+inaccuracies+"</strong></div>"+
-            "<div class=\"stat-card\">Mistakes<strong>"+mistakes+"</strong></div>"+
-            "<div class=\"stat-card\">Blunders<strong>"+blunders+"</strong></div>"+
-            "<div class=\"stat-card\">Brilliant ideas despite slips<strong>"+brilliantDespiteSlips+"</strong></div></div>"+
-            "<p class=\"muted\">Brilliant-idea labels are heuristic comparisons of intended and actual positions, not formal variant-aware engine judgments.</p>"+rows.join("");
-        status.textContent="Analysis complete. Best moves are Stockfish standard-chess suggestions; slip comparisons are estimates, not a fully variant-aware engine.";
-        if(currentUser&&replayMatchId){
+        const graph='<section class="match-card review-graph-card"><strong>Evaluation graph</strong><p class="muted">Estimated position evaluation from White’s perspective. Bars above the centre favour White; below favour Black.</p><div class="review-graph"><div class="review-graph-zero"></div>'+graphBars+'</div><div class="review-graph-labels"><span>Start</span><span>Move '+replayMoves.length+'</span></div></section>';
+        results.innerHTML='<div class="stat-grid">'+
+            '<div class="stat-card">Analysed moves<strong>'+analysed+'</strong></div>'+
+            '<div class="stat-card">Best moves<strong>'+bestCount+'</strong></div>'+
+            '<div class="stat-card">Excellent<strong>'+excellent+'</strong></div>'+
+            '<div class="stat-card">Good moves<strong>'+good+'</strong></div>'+
+            '<div class="stat-card">Inaccuracies<strong>'+inaccuracies+'</strong></div>'+
+            '<div class="stat-card">Mistakes<strong>'+mistakes+'</strong></div>'+
+            '<div class="stat-card">Blunders<strong>'+blunders+'</strong></div>'+
+            '<div class="stat-card">Mouseslips<strong>'+slippedCount+'</strong></div></div>'+graph+
+            '<p class="muted">Important: Stockfish suggestions and evaluation graph use standard chess rules as a baseline. Mouseslip-specific figures are separate estimates, not a full variant-aware engine review.</p>'+rows.join("");
+        status.textContent="Game review complete. The review scores the actual destination recorded for each move. King captures are marked as winning best moves.";
+        if(currentUser&&replayMatchId&&!String(replayMatchId).startsWith("bot-")){
             api("/api/mega/analysis/"+encodeURIComponent(replayMatchId),{
                 method:"POST",body:JSON.stringify({analysis:{
                     analysed_moves:analysed,inaccuracies,mistakes,blunders,
