@@ -3021,7 +3021,7 @@ async function analyseReplay(){
             let variantText="";
             if(!capturedKing&&variantBefore!==null&&variantBefore!==undefined&&variantAfter!==null&&variantAfter!==undefined){
                 const change=mover==="white"?variantAfter-variantBefore:variantBefore-variantAfter;
-                variantText=" Mouseslip estimate: "+(change>0?"+":"")+change.toFixed(1)+" pawns for the mover.";
+                variantText=" Mouseslip one-ply estimate: "+(change>0?"+":"")+change.toFixed(1)+" pawns for the mover.";
             }
             const eligible=Array.isArray(move.eligible_destinations)?move.eligible_destinations:[];
             const odds=Number(move.slip_probability||0);
