@@ -177,6 +177,8 @@ header{padding:12px;justify-content:center}
 .editor-settings-grid label{display:flex;flex-direction:column;gap:5px}.editor-settings-grid .editor-check{flex-direction:row;align-items:center}
 
 .review-move-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.replay-review-badge{position:absolute;z-index:5;top:2px;right:2px;min-width:25px;height:25px;padding:0 5px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1;font-weight:900;color:#fff;background:#169b82;border:2px solid #d7fff4;box-shadow:0 1px 5px #0008;pointer-events:none}
+.replay-review-badge.excellent{background:#218a54}.replay-review-badge.good{background:#367cbd}.replay-review-badge.inaccuracy{background:#b88618}.replay-review-badge.mistake{background:#d16a22}.replay-review-badge.blunder{background:#c33b45}
 .review-grade{font-size:.82rem;font-weight:700;padding:5px 9px;border-radius:999px;background:var(--panel2);color:var(--text);white-space:nowrap}
 .review-graph-card{margin:14px 0}
 .review-graph{height:150px;display:flex;align-items:center;gap:3px;position:relative;padding:0 4px;border-bottom:1px solid var(--border);overflow:hidden}
@@ -799,7 +801,7 @@ let gameUnlimited=false,isTournamentGame=false;
 let localEnPassant=null;
 let localCastlingRights={whiteKing:true,whiteQueen:true,blackKing:true,blackQueen:true};
 let gameMoves=[],customBoardTheme="classic",customPieceTheme="classic",customBackgroundTheme="midnight",customBackgroundUrl="";
-let replayStates=[],replayMoves=[],replayIndex=0,replayMatchId=null,replayStartingSide="white";
+let replayStates=[],replayMoves=[],replayIndex=0,replayMatchId=null,replayStartingSide="white",replayReviewAnnotations=[];
 let challengeEditorBoard=null,currentDailyChallenge=null;
 let gameStartTime=0,analysisArrows=[];
 let boardArrows=[],arrowStart=null,lastIntendedMove=null,lastGameResultText="";
@@ -2878,6 +2880,8 @@ async function analyseReplay(){
     }
     panel.classList.remove("hidden");
     results.innerHTML="";
+    replayReviewAnnotations=[];
+    renderReplay();
     status.textContent="Starting Stockfish...";
     let worker=null;
     try{
@@ -2892,7 +2896,7 @@ async function analyseReplay(){
             };
             worker.postMessage("uci");
         });
-        const scores=[],bestMoves=[];
+        const scores=[],bestMoves=[],annotations=[];
         for(let ply=0;ply<replayStates.length;ply++){
             const position=replayStates[ply];
             const hasWhiteKing=position.some(row=>row.includes("K"));
@@ -2998,6 +3002,7 @@ async function analyseReplay(){
                 else if(loss<=3){label="Mistake";mistakes++;explanation="This noticeably worsened the position. Compare the suggested move with the move played.";}
                 else{label="Blunder";blunders++;explanation="This caused a large evaluation swing. Check whether a piece or important opportunity was left exposed.";}
             }
+            annotations[index]={label,explanation};
             const evalText=after===null?"Not evaluated":(after>0?"+":"")+after.toFixed(1);
             const best=bestMoves[index]||"";
             const bestText=/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best)?"Stockfish suggestion: "+best.slice(0,2)+" → "+best.slice(2,4)+(best.length>4?"="+best[4].toUpperCase():"")+".":"";
@@ -3024,6 +3029,7 @@ async function analyseReplay(){
             const detail=[explanation,bestText,slipText,slipImpactText,eligibleText].filter(Boolean).join(" ");
             rows.push('<article class="match-card review-move-card"><div class="review-move-heading"><strong>Move '+(index+1)+' · '+moverName+' '+piece+': '+escapeHTML(actualFrom)+' → '+escapeHTML(actualTo)+'</strong><span class="review-grade">'+escapeHTML(label)+'</span></div><p>'+escapeHTML(detail)+'</p><small>Position after move: '+escapeHTML(evalText)+' from White’s perspective.'+escapeHTML(variantText)+'</small></article>');
         }
+        replayReviewAnnotations=annotations;
         const graph='<section class="match-card review-graph-card"><strong>Evaluation graph</strong><p class="muted">Estimated position evaluation from White’s perspective. Bars above the centre favour White; below favour Black.</p><div class="review-graph"><div class="review-graph-zero"></div>'+graphBars+'</div><div class="review-graph-labels"><span>Start</span><span>Move '+replayMoves.length+'</span></div></section>';
         results.innerHTML='<div class="stat-grid">'+
             '<div class="stat-card">Analysed moves<strong>'+analysed+'</strong></div>'+
@@ -3076,6 +3082,20 @@ function renderReplay(){
             if(customPieceTheme==="modern")span.innerHTML=neoPieceSvg(piece);
             else span.textContent=PIECES[piece]||piece;
             square.appendChild(span);
+        }
+        const reviewedMoveIndex=replayIndex-1;
+        const reviewedMove=replayMoves[reviewedMoveIndex];
+        const annotation=replayReviewAnnotations[reviewedMoveIndex];
+        if(reviewedMove&&annotation&&reviewedMove.to===String.fromCharCode(97+c)+(8-r)){
+            const badgeText={"Best move":"!!","Excellent":"!","Good move":"✓","Inaccuracy":"?!","Mistake":"?","Blunder":"??"}[annotation.label];
+            if(badgeText){
+                const badge=document.createElement("span");
+                badge.className="replay-review-badge "+annotation.label.toLowerCase().replace(/\s+/g,"-");
+                badge.textContent=badgeText;
+                badge.title=annotation.label+": "+annotation.explanation;
+                badge.setAttribute("aria-label","Move review: "+annotation.label);
+                square.appendChild(badge);
+            }
         }
         boardElement.appendChild(square);
     }
