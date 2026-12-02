@@ -40,6 +40,8 @@ jobs:
         run: python tests/test_public_leaderboards.py
       - name: Validate Mouseslip-aware bot search
         run: python tests/test_mouseslip_search.py
+      - name: Validate Mouseslip Game Review rules
+        run: node tests/test_game_review_rules.js
       - name: Validate bot second-brain behaviour
         run: python tests/test_bot_brain.py
       - name: Check HTML structure and unique IDs
