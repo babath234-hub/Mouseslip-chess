@@ -1028,6 +1028,10 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             if error:
                 return error
             player_id = str(player["id"])
+
+            # Read completed online games and saved bot games. Build every
+            # move statistic from the same game records so totals cannot drift
+            # away from the per-game counts.
             white_games = supabase.table("match_history").select(
                 "match_id,white_player,black_player,winner_id,moves,created_at,is_private,reason"
             ).eq("white_player", player_id).order("created_at", desc=True).limit(500).execute().data or []
@@ -1035,15 +1039,60 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 "match_id,white_player,black_player,winner_id,moves,created_at,is_private,reason"
             ).eq("black_player", player_id).order("created_at", desc=True).limit(500).execute().data or []
             by_id = {str(game.get("match_id")): game for game in white_games + black_games}
-            games = sorted(by_id.values(), key=lambda game: game.get("created_at") or "", reverse=True)
-            wins = sum(1 for game in games if str(game.get("winner_id")) == player_id)
+            online_games = list(by_id.values())
+
+            bot_result_rows = supabase.table("mouseslip_bot_game_results").select(
+                "id,game_mode,bot_difficulty,player_color,won,mouseslips,survival_rounds,moves,starting_position,starting_side,created_at"
+            ).eq("player_id", player_id).order("created_at", desc=True).limit(500).execute().data or []
+            # Survival submissions are not independently verified, so they
+            # are excluded from completed-game and move statistics.
+            verified_bot_rows = [
+                row for row in bot_result_rows if row.get("game_mode") != "survival"
+            ]
+
+            completed = []
+            for game in online_games:
+                completed.append({
+                    "kind": "online",
+                    "created_at": game.get("created_at") or "",
+                    "won": str(game.get("winner_id")) == player_id,
+                    "lost": bool(game.get("winner_id")) and str(game.get("winner_id")) != player_id,
+                    "moves": game.get("moves") or [],
+                    "source": game
+                })
+            for row in verified_bot_rows:
+                completed.append({
+                    "kind": "bot",
+                    "created_at": row.get("created_at") or "",
+                    "won": bool(row.get("won")),
+                    "lost": not bool(row.get("won")),
+                    "moves": row.get("moves") or [],
+                    "source": row
+                })
+            completed.sort(key=lambda item: item["created_at"], reverse=True)
+
+            wins = sum(1 for game in completed if game["won"])
+            losses = sum(1 for game in completed if game["lost"])
+            total = len(completed)
+            bot_games = len(verified_bot_rows)
+            bot_by_difficulty = {}
             piece_counts = {}
             slip_destinations = {}
             opening_counts = {}
-            total_slips = 0
             personal_best = []
-            for game in games:
-                moves = game.get("moves") or []
+            total_moves = 0
+            normal_moves = 0
+            normal_captures = 0
+            total_slips = 0
+            slipped_captures = 0
+            wins_with_mouseslip = 0
+            losses_with_mouseslip = 0
+            games_with_mouseslip = 0
+            max_mouseslips_in_game = 0
+
+            for game in completed:
+                source = game["source"]
+                moves = game["moves"]
                 if isinstance(moves, str):
                     import json
                     try:
@@ -1051,88 +1100,97 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                     except (TypeError, ValueError):
                         moves = []
                 if not isinstance(moves, list):
-                    continue
-                own_moves = [move for move in moves if isinstance(move, dict) and str(move.get("player_id")) == player_id]
+                    moves = []
+
+                if game["kind"] == "online":
+                    own_moves = [
+                        move for move in moves
+                        if isinstance(move, dict) and str(move.get("player_id")) == player_id
+                    ]
+                else:
+                    own_moves = [
+                        move for move in moves
+                        if isinstance(move, dict) and move.get("color") == source.get("player_color")
+                    ]
+
                 game_slips = 0
                 for move in own_moves:
+                    total_moves += 1
                     piece = str(move.get("piece", "")).lower()
                     if piece:
                         piece_counts[piece] = piece_counts.get(piece, 0) + 1
-                    if move.get("slipped"):
+                    slipped = bool(move.get("slipped"))
+                    captured_piece = str(move.get("captured_piece") or ".")
+                    captured = bool(move.get("captured")) or captured_piece != "."
+                    if slipped:
                         total_slips += 1
                         game_slips += 1
                         destination = str(move.get("to", "?"))
                         slip_destinations[destination] = slip_destinations.get(destination, 0) + 1
+                        if captured:
+                            slipped_captures += 1
+                    else:
+                        normal_moves += 1
+                        if captured:
+                            normal_captures += 1
+
+                max_mouseslips_in_game = max(max_mouseslips_in_game, game_slips)
+                if game_slips:
+                    games_with_mouseslip += 1
+                    if game["won"]:
+                        wins_with_mouseslip += 1
+                    elif game["lost"]:
+                        losses_with_mouseslip += 1
+
                 if own_moves:
                     first = own_moves[0]
                     opening = str(first.get("intended_to") or first.get("to") or "?")
                     item = opening_counts.setdefault(opening, {"move": opening, "games": 0, "wins": 0})
                     item["games"] += 1
-                    if str(game.get("winner_id")) == player_id:
+                    if game["won"]:
                         item["wins"] += 1
-                if str(game.get("winner_id")) == player_id:
+
+                if game["won"] and game["kind"] == "online":
                     personal_best.append({
-                        "match_id": game.get("match_id"),
-                        "created_at": game.get("created_at"),
+                        "match_id": source.get("match_id"),
+                        "created_at": source.get("created_at"),
                         "mouseslips": game_slips,
-                        "reason": game.get("reason") or "Completed game"
+                        "reason": source.get("reason") or "Completed game"
                     })
+
+                if game["kind"] == "bot":
+                    key = str(source.get("bot_difficulty", 1))
+                    item = bot_by_difficulty.setdefault(
+                        key, {"difficulty": int(key), "games": 0, "wins": 0}
+                    )
+                    item["games"] += 1
+                    item["wins"] += 1 if game["won"] else 0
+
+            current_win_streak = 0
+            for game in completed:
+                if game["won"]:
+                    current_win_streak += 1
+                else:
+                    break
+            longest_win_streak = 0
+            running_streak = 0
+            for game in reversed(completed):
+                if game["won"]:
+                    running_streak += 1
+                    longest_win_streak = max(longest_win_streak, running_streak)
+                else:
+                    running_streak = 0
+
             profile_result = supabase.table("player_profiles").select(
                 "puzzle_current_streak,puzzle_longest_streak"
             ).eq("player_id", player_id).limit(1).execute()
             puzzle_profile = profile_result.data[0] if profile_result.data else {}
-            bot_result_rows = supabase.table("mouseslip_bot_game_results").select(
-                "id,game_mode,bot_difficulty,player_color,won,mouseslips,survival_rounds,moves,starting_position,starting_side,created_at"
-            ).eq("player_id", player_id).order("created_at", desc=True).limit(500).execute().data or []
-            # Survival scores are browser-reported, not verified games.
-            # Exclude them from bot totals, win rates, and move-derived aggregates.
-            verified_bot_rows = [
-                row for row in bot_result_rows
-                if row.get("game_mode") != "survival"
-            ]
-            bot_games = len(verified_bot_rows)
-            bot_wins = sum(1 for row in verified_bot_rows if row.get("won"))
-            bot_slips = sum(int(row.get("mouseslips", 0) or 0) for row in verified_bot_rows)
-            bot_by_difficulty = {}
-            for row in verified_bot_rows:
-                saved_moves = row.get("moves") or []
-                if isinstance(saved_moves, str):
-                    import json
-                    try:
-                        saved_moves = json.loads(saved_moves)
-                    except (TypeError, ValueError):
-                        saved_moves = []
-                own_moves = [
-                    move for move in saved_moves
-                    if isinstance(move, dict) and move.get("color") == row.get("player_color")
-                ]
-                if own_moves:
-                    first = own_moves[0]
-                    opening = str(first.get("intended_to") or first.get("to") or "?")
-                    opening_item = opening_counts.setdefault(opening, {"move": opening, "games": 0, "wins": 0})
-                    opening_item["games"] += 1
-                    if row.get("won"):
-                        opening_item["wins"] += 1
-                for move in own_moves:
-                    piece = str(move.get("piece", "")).lower()
-                    if piece:
-                        piece_counts[piece] = piece_counts.get(piece, 0) + 1
-                    if move.get("slipped"):
-                        destination = str(move.get("to", "?"))
-                        slip_destinations[destination] = slip_destinations.get(destination, 0) + 1
-                key = str(row.get("bot_difficulty", 1))
-                item = bot_by_difficulty.setdefault(key, {"difficulty": int(key), "games": 0, "wins": 0})
-                item["games"] += 1
-                item["wins"] += 1 if row.get("won") else 0
-            survival_best = max((int(row.get("survival_rounds", 0) or 0) for row in bot_result_rows if row.get("game_mode") == "survival"), default=0)
+            survival_best = max(
+                (int(row.get("survival_rounds", 0) or 0)
+                 for row in bot_result_rows if row.get("game_mode") == "survival"),
+                default=0
+            )
 
-            stats_result = supabase.table("player_stats").select("*").eq(
-                "player_id", player_id
-            ).limit(1).execute()
-            stats = stats_result.data[0] if stats_result.data else {}
-            total = len(games) + bot_games
-            wins += bot_wins
-            total_slips += bot_slips
             favourite = max(piece_counts, key=piece_counts.get) if piece_counts else None
             opening_rows = sorted(
                 opening_counts.values(),
@@ -1143,13 +1201,23 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 key=lambda row: (-row["count"], row["square"])
             )[:10]
             personal_best.sort(key=lambda row: (-row["mouseslips"], row["created_at"] or ""))
+
             return jsonify({
                 "games_played": total,
                 "wins": wins,
-                "losses": max(0, total - wins),
+                "losses": losses,
                 "win_rate": round((wins / total) * 100, 1) if total else 0,
-                "longest_win_streak": int(stats.get("longest_win_streak", 0) or 0),
+                "current_win_streak": current_win_streak,
+                "longest_win_streak": longest_win_streak,
+                "total_moves": total_moves,
+                "normal_moves": normal_moves,
+                "normal_captures": normal_captures,
                 "total_mouseslips": total_slips,
+                "slipped_captures": slipped_captures,
+                "wins_with_mouseslip": wins_with_mouseslip,
+                "losses_in_games_with_mouseslip": losses_with_mouseslip,
+                "max_mouseslips_in_game": max_mouseslips_in_game,
+                "games_with_mouseslip": games_with_mouseslip,
                 "favourite_piece": favourite,
                 "piece_move_counts": piece_counts,
                 "common_slip_destinations": slip_rows,
@@ -1168,7 +1236,10 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                     for row in verified_bot_rows[:10]
                 ],
                 "win_rates_by_bot_difficulty": [
-                    {**row, "win_rate": round((row["wins"] / row["games"]) * 100, 1) if row["games"] else 0}
+                    {
+                        **row,
+                        "win_rate": round((row["wins"] / row["games"]) * 100, 1) if row["games"] else 0
+                    }
                     for row in sorted(bot_by_difficulty.values(), key=lambda item: item["difficulty"])
                 ],
                 "survival_best_round": survival_best,
