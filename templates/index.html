@@ -3427,10 +3427,14 @@ async function submitMegaPuzzleMove(start,intended,actual){
     }
 }
 function checkAcademyExample(kind,answer){
+    const examples={
+        rook:{correct:true,yes:"Correct. d5 is on the rook's file and one square from the intended d6 destination.",no:"Not quite. d5 is a legal rook destination and is next to d6."},
+        knight:{correct:false,yes:"Not quite. d2 moves in the opposite rank direction, so it is excluded.",no:"Correct. A knight cannot slip behind the intended rank direction."}
+    };
+    const example=examples[kind];
     const target=document.getElementById(kind==="rook"?"academyRookAnswer":"academyKnightAnswer");
-    const correct=answer===true;
-    if(kind==="rook")target.textContent=correct?"Correct. d5 is on the rook's file and one square from the intended d6 destination.":"Not quite. d5 is a legal rook destination and is next to d6.";
-    else target.textContent=correct?"Correct. A knight cannot slip behind the intended rank direction.":"Not quite. d2 moves in the opposite rank direction, so it is excluded.";
+    if(!example||!target)return;
+    target.textContent=Boolean(answer)===example.correct?example.yes:example.no;
 }
 function checkAcademyAdvancedExample(kind,answer){
     const examples={
