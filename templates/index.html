@@ -2649,33 +2649,28 @@ async function loadMyProfile(){
         details.innerHTML=`${avatarMarkup(player.avatar,64)} <h3>${escapeHTML(player.username)}</h3><p>Rating: ${player.rating} · ${escapeHTML(rankTitle)}</p>`;
         document.getElementById("profileDailyStreak").textContent="🔥 Daily streak: "+Number(player.daily_streak||0)+" days · Longest: "+Number(player.longest_daily_streak||0)+" days";
 
-        const normalMoves=Number(statistics.normal_moves||0);
-        const mouseslips=Number(megaStats.total_mouseslips??statistics.mouseslips??0);
-        const totalMoves=Number(statistics.total_moves??(normalMoves+mouseslips));
-        const wins=Number(megaStats.wins??statistics.wins??0);
-        const games=Number(megaStats.games_played??statistics.games_played??0);
-        const winRate=games?((wins/games)*100).toFixed(1)+"%":"0%";
-
+        // All game and move totals come from the completed-game aggregation.
+        // player_stats/player_move_stats are legacy counters and may be stale.
         const profileStats=[
-            ["Games played",games],
-            ["Wins",wins],
+            ["Games played",megaStats.games_played??statistics.games_played??0],
+            ["Wins",megaStats.wins??statistics.wins??0],
             ["Losses",megaStats.losses??statistics.losses??0],
-            ["Win rate",winRate],
-            ["Current win streak",statistics.current_win_streak||0],
-            ["Longest win streak",statistics.longest_win_streak||0],
-            ["Total moves",totalMoves],
-            ["Normal moves",normalMoves],
-            ["Normal captures",statistics.normal_captures||0],
-            ["Mouseslips",mouseslips],
-            ["Slipped captures",statistics.slipped_captures||0],
-            ["Wins with a mouseslip",statistics.wins_with_mouseslip||0],
-            ["Losses in games with a mouseslip",statistics.losses_in_games_with_mouseslip||0],
-            ["Most mouseslips in one game",statistics.max_mouseslips_in_game||0],
-            ["Games with a mouseslip",statistics.games_with_mouseslip||0],
-            ["Bot games",megaStats.bot_games||0],
-            ["Best reported Survival run",megaStats.survival_best_round||0],
-            ["Current daily puzzle streak",megaStats.puzzle_current_streak||0],
-            ["Longest daily puzzle streak",megaStats.puzzle_longest_streak||0]
+            ["Win rate",Number(megaStats.win_rate??0).toFixed(1)+"%"],
+            ["Current win streak",megaStats.current_win_streak??statistics.current_win_streak??0],
+            ["Longest win streak",megaStats.longest_win_streak??statistics.longest_win_streak??0],
+            ["Total moves",megaStats.total_moves??0],
+            ["Normal moves",megaStats.normal_moves??0],
+            ["Normal captures",megaStats.normal_captures??0],
+            ["Mouseslips",megaStats.total_mouseslips??0],
+            ["Slipped captures",megaStats.slipped_captures??0],
+            ["Wins with a mouseslip",megaStats.wins_with_mouseslip??0],
+            ["Losses in games with a mouseslip",megaStats.losses_in_games_with_mouseslip??0],
+            ["Most mouseslips in one game",megaStats.max_mouseslips_in_game??0],
+            ["Games with a mouseslip",megaStats.games_with_mouseslip??0],
+            ["Bot games",megaStats.bot_games??0],
+            ["Best reported Survival run",megaStats.survival_best_round??0],
+            ["Current daily puzzle streak",megaStats.puzzle_current_streak??0],
+            ["Longest daily puzzle streak",megaStats.puzzle_longest_streak??0]
         ];
         (megaStats.win_rates_by_bot_difficulty||[]).forEach(row=>{
             profileStats.push(["Bot difficulty "+row.difficulty+" win rate",row.win_rate+"% ("+row.wins+"/"+row.games+")"]);
