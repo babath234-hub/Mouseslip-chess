@@ -3030,6 +3030,7 @@ async function analyseReplay(){
             rows.push('<article class="match-card review-move-card"><div class="review-move-heading"><strong>Move '+(index+1)+' · '+moverName+' '+piece+': '+escapeHTML(actualFrom)+' → '+escapeHTML(actualTo)+'</strong><span class="review-grade">'+escapeHTML(label)+'</span></div><p>'+escapeHTML(detail)+'</p><small>Position after move: '+escapeHTML(evalText)+' from White’s perspective.'+escapeHTML(variantText)+'</small></article>');
         }
         replayReviewAnnotations=annotations;
+        renderReplay();
         const graph='<section class="match-card review-graph-card"><strong>Evaluation graph</strong><p class="muted">Estimated position evaluation from White’s perspective. Bars above the centre favour White; below favour Black.</p><div class="review-graph"><div class="review-graph-zero"></div>'+graphBars+'</div><div class="review-graph-labels"><span>Start</span><span>Move '+replayMoves.length+'</span></div></section>';
         results.innerHTML='<div class="stat-grid">'+
             '<div class="stat-card">Analysed moves<strong>'+analysed+'</strong></div>'+
