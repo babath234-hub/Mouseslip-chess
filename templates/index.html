@@ -3088,7 +3088,7 @@ function renderReplay(){
         const reviewedMove=replayMoves[reviewedMoveIndex];
         const annotation=replayReviewAnnotations[reviewedMoveIndex];
         if(reviewedMove&&annotation&&reviewedMove.to===String.fromCharCode(97+c)+(8-r)){
-            const badgeText={"Best move":"!!","Excellent":"!","Good move":"✓","Inaccuracy":"?!","Mistake":"?","Blunder":"??"}[annotation.label];
+            const badgeText={"Best move":"★","Excellent":"👍","Great":"!","Good move":"!","Brilliant":"!!","Miss":"✕","Inaccuracy":"?!","Mistake":"?","Blunder":"??"}[annotation.label];
             if(badgeText){
                 const badge=document.createElement("span");
                 badge.className="replay-review-badge "+annotation.label.toLowerCase().replace(/\s+/g,"-");
@@ -3449,26 +3449,28 @@ async function submitMegaPuzzleMove(start,intended,actual){
 }
 function checkAcademyExample(kind,answer){
     const examples={
-        rook:{correct:true,yes:"Correct. d5 is on the rook's file and one square from the intended d6 destination.",no:"Not quite. d5 is a legal rook destination and is next to d6."},
-        knight:{correct:false,yes:"Not quite. d2 moves in the opposite rank direction, so it is excluded.",no:"Correct. A knight cannot slip behind the intended rank direction."}
+        rook:{correctAnswer:"yes",yes:"Correct. d5 is on the rook's file and one square from the intended d6 destination.",no:"Not quite. d5 is a legal rook destination and is next to d6."},
+        knight:{correctAnswer:"no",yes:"Not quite. d2 moves in the opposite rank direction, so it is excluded.",no:"Correct. A knight cannot slip behind the intended rank direction."}
     };
     const example=examples[kind];
     const target=document.getElementById(kind==="rook"?"academyRookAnswer":"academyKnightAnswer");
     if(!example||!target)return;
-    target.textContent=Boolean(answer)===example.correct?example.yes:example.no;
+    const selectedAnswer=(answer===true||String(answer).trim().toLowerCase()==="yes")?"yes":"no";
+    target.textContent=selectedAnswer===example.correctAnswer?example.yes:example.no;
 }
 function checkAcademyAdvancedExample(kind,answer){
     const examples={
-        pawn:{correct:true,yes:"Correct. e3 is a legal one-square pawn advance and is next to the intended e4 destination.",no:"Not quite. A legal one-square advance to e3 is eligible when e4 is intended and e3 is clear."},
-        capture:{correct:true,yes:"Correct. Captures can slip too; e5 is a legal nearby pawn move if the square is clear.",no:"Not quite. The alternative does not have to capture. It must be legal and close to the intended destination."},
-        castling:{correct:false,yes:"Not quite. Once the king has moved, its castling rights are lost.",no:"Correct. A king that has moved cannot castle later."},
-        promotion:{correct:true,yes:"Correct. Promotion choices include queen, rook, bishop and knight.",no:"Not quite. Knight is one of the four standard promotion choices."},
-        winning:{correct:false,yes:"Not quite. Checkmate is not the win condition in this variant; capture the king.",no:"Correct. The game is won by capturing the opposing king."},
-        probability:{correct:true,yes:"Correct. The two eligible alternatives are equally likely, so each has a 50% chance.",no:"Not quite. With two equally likely eligible alternatives, each has a 50% chance."}
+        pawn:{correctAnswer:"yes",yes:"Correct. e3 is a legal one-square pawn advance and is next to the intended e4 destination.",no:"Not quite. A legal one-square advance to e3 is eligible when e4 is intended and e3 is clear."},
+        capture:{correctAnswer:"yes",yes:"Correct. Captures can slip too; e5 is a legal nearby pawn move if the square is clear.",no:"Not quite. The alternative does not have to capture. It must be legal and close to the intended destination."},
+        castling:{correctAnswer:"no",yes:"Not quite. Once the king has moved, its castling rights are lost.",no:"Correct. A king that has moved cannot castle later."},
+        promotion:{correctAnswer:"yes",yes:"Correct. Promotion choices include queen, rook, bishop and knight.",no:"Not quite. Knight is one of the four standard promotion choices."},
+        winning:{correctAnswer:"no",yes:"Not quite. Checkmate is not the win condition in this variant; capture the king.",no:"Correct. The game is won by capturing the opposing king."},
+        probability:{correctAnswer:"yes",yes:"Correct. The two eligible alternatives are equally likely, so each has a 50% chance.",no:"Not quite. With two equally likely eligible alternatives, each has a 50% chance."}
     };
     const example=examples[kind],target=document.getElementById("academy"+kind[0].toUpperCase()+kind.slice(1)+"Answer");
     if(!example||!target)return;
-    target.textContent=Boolean(answer)===example.correct?example.yes:example.no;
+    const selectedAnswer=(answer===true||String(answer).trim().toLowerCase()==="yes")?"yes":"no";
+    target.textContent=selectedAnswer===example.correctAnswer?example.yes:example.no;
 }
 // SURVIVAL, TRAINING AND OPENING PRACTICE
 let survivalRound=0;
