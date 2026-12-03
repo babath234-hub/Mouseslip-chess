@@ -221,6 +221,13 @@ function reviewGameAccuracy(wins,mine,totalMoves){
 function reviewFenKey(position,ply){
     return replayBoardToAnalysisFen(position,ply).split(" ").slice(0,2).join(" ");
 }
+function reviewIsBookPosition(openingBook,position,ply){
+    if(!openingBook||!position)return false;
+    const key=reviewFenKey(position,ply);
+    const positions=openingBook.positions;
+    return !!positions&&(typeof positions.has==="function"?positions.has(key):
+        Array.isArray(positions)&&positions.includes(key));
+}
 
 async function analyseReplay(){
     const panel=document.getElementById("analysisPanel");
@@ -365,6 +372,9 @@ async function analyseReplay(){
             let loss=null,accuracy=null;
             const beforeFacts=reviewPositionFacts(replayStates[index],mover,index);
             const afterFacts=replayStates[index+1]?reviewPositionFacts(replayStates[index+1],mover,index+1):{ownKingInCheck:false,canCaptureKing:false,opponentKingTrapped:false};
+            // A Book move is recognised from the resulting position, even when
+            // Stockfish has no usable score for that position.
+            const isBookMove=reviewIsBookPosition(openingBook,replayStates[index+1],index+1);
             const playedUci=String(move.from||"")+String(move.to||"")+(move.promotion?String(move.promotion).toLowerCase():"");
             const matchesEngineBest=!!bestMoves[index]&&playedUci===bestMoves[index];
             if(capturedKing){
@@ -383,6 +393,11 @@ async function analyseReplay(){
                 label="Good move";
                 explanation="The opponent’s king has no safe escape squares. You kept the king trapped.";
                 good++;analysed++;
+            }else if(isBookMove){
+                label="Book";
+                explanation="This move reaches a position in the opening-book reference database.";
+                accuracy=100;
+                bookCount++;analysed++;
             }else if(before!==null&&after!==null){
                 const variantBefore=variantScores[index],variantAfter=variantScores[index+1];
                 // Chess.com-style move quality is based on Stockfish's before/after
@@ -392,7 +407,7 @@ async function analyseReplay(){
                 loss=Math.max(0,beforeChance-afterChance);
                 accuracy=reviewAccuracyFromLoss(loss);
                 analysed++;
-                const isBook=openingBook.positions.has(reviewFenKey(replayStates[index+1],index+1));
+                const isBook=false;
                 const isWinningSacrifice=variantAfter!==null&&variantAfter!==undefined&&
                     reviewWinningSacrifice(replayStates[index+1],mover,actualTo,variantAfter,index+1);
                 const second=secondScores[index];
