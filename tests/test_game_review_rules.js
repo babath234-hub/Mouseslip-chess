@@ -123,4 +123,28 @@ function resetFacts() {
   );
 }
 
+
+{
+  assert.equal(
+    context.reviewClassifyEngineMove({ loss: 35, matchesEngineBest: true, isBook: false, isWinningSacrifice: true, isGreatCandidate: true }),
+    "Blunder",
+    "a large Stockfish evaluation loss must never be upgraded to Brilliant, Great or Best"
+  );
+  assert.equal(
+    context.reviewClassifyEngineMove({ loss: 1, matchesEngineBest: false, isBook: false, isWinningSacrifice: false, isGreatCandidate: true }),
+    "Excellent",
+    "a move that is not Stockfish's top move must never be Great"
+  );
+  assert.equal(
+    context.reviewClassifyEngineMove({ loss: 1, matchesEngineBest: true, isBook: false, isWinningSacrifice: false, isGreatCandidate: true }),
+    "Great",
+    "a qualified top-engine move may be Great"
+  );
+  assert.equal(
+    context.reviewClassifyEngineMove({ loss: 50, matchesEngineBest: false, isBook: true, isWinningSacrifice: false, isGreatCandidate: false }),
+    "Book",
+    "recognised opening-book positions take priority over engine grades"
+  );
+}
+
 console.log("Game Review rule tests passed.");
