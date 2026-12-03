@@ -2,10 +2,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-const html = fs.readFileSync("templates/index.html", "utf8");
-const start = html.indexOf("function reviewCastlingRightsAt(");
-const end = html.indexOf("function reviewMoveName(", start);
-assert.ok(start >= 0 && end > start, "Game Review helper block must exist");
+const reviewEngine = fs.readFileSync("static/js/mouseslip-review-engine.js", "utf8");
+const start = reviewEngine.indexOf("function reviewCastlingRightsAt(");
+const end = reviewEngine.indexOf("async function analyseReplay()", start);
+assert.ok(start >= 0 && end > start, "Separate Game Review engine helper block must exist");
 
 const standardBoard = Array.from({ length: 8 }, () => Array(8).fill("."));
 standardBoard[0] = ["r", "n", "b", "q", "k", "b", "n", "r"];
@@ -24,6 +24,20 @@ const context = {
   suppressMoveListRender: false,
   replayStates: [standardBoard.map(row => row.slice())],
   replayMoves: [],
+  replayStartingSide: "white",
+  replayBoardToAnalysisFen: (position, ply) => {
+    const placement = position.map(row => {
+      let out = "", empty = 0;
+      for (const piece of row) {
+        if (piece === ".") { empty++; continue; }
+        if (empty) { out += empty; empty = 0; }
+        out += piece;
+      }
+      if (empty) out += empty;
+      return out;
+    }).join("/");
+    return placement + " " + (ply % 2 === 0 ? "w" : "b") + " - - 0 1";
+  },
   standardBoard,
   kingDestinations: [],
   movesByColor: { white: [], black: [] },
@@ -41,7 +55,7 @@ const context = {
 };
 
 vm.createContext(context);
-vm.runInContext(html.slice(start, end), context, { filename: "game-review-helpers.js" });
+vm.runInContext(reviewEngine.slice(start, end), context, { filename: "mouseslip-review-engine.js" });
 
 function emptyPosition() {
   return Array.from({ length: 8 }, () => Array(8).fill("."));
@@ -149,6 +163,25 @@ function resetFacts() {
     context.reviewClassifyEngineMove({ loss: 50, matchesEngineBest: false, isBook: true, isWinningSacrifice: false, isGreatCandidate: false }),
     "Book",
     "recognised opening-book positions take priority over engine grades"
+  );
+}
+
+
+{
+  const afterE4 = standardBoard.map(row => row.slice());
+  afterE4[6][4] = ".";
+  afterE4[4][4] = "P";
+  const e4Key = context.reviewFenKey(afterE4, 1);
+  const book = { positions: new Set([e4Key]) };
+  assert.equal(
+    context.reviewIsBookPosition(book, afterE4, 1),
+    true,
+    "the standard e4 opening position must be recognised as a Book position"
+  );
+  assert.equal(
+    context.reviewIsBookPosition({ positions: new Set() }, afterE4, 1),
+    false,
+    "positions absent from the opening book must not be labelled Book"
   );
 }
 
