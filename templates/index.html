@@ -188,48 +188,7 @@ header{padding:12px;justify-content:center}
 .review-graph-bar.black-edge{background:var(--red);align-self:center;transform:translateY(50%);border-radius:0 0 3px 3px}
 .review-graph-gap{flex:1;max-width:18px}
 .review-graph-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:.78rem;margin-top:6px}
-/* Chess.com Game Review Badges */
-.review-summary-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin: 10px 0;
-    padding: 10px;
-    background: rgba(0, 0, 0, 0.25);
-    border-radius: 8px;
-}
-.review-acc-box {
-    text-align: center;
-    padding: 8px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.06);
-}
-.review-acc-score {
-    font-size: 1.4rem;
-    font-weight: 700;
-}
-.review-move-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 5px 8px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    font-size: 0.9rem;
-}
-.badge-review {
-    padding: 2px 7px;
-    border-radius: 4px;
-    font-weight: 700;
-    font-size: 0.78rem;
-    color: #fff;
-}
-.badge-Best { background: #81b64c; }
-.badge-Excellent { background: #96bc4b; }
-.badge-Good { background: #95af8a; }
-.badge-Inaccuracy { background: #f7c631; color: #111; }
-.badge-Mistake { background: #ffa459; color: #111; }
-.badge-Missed-Win { background: #dbac34; color: #111; }
-.badge-Blunder { background: #fa412d; }
+
 </style>
 </head>
 <body>
@@ -485,51 +444,6 @@ header{padding:12px;justify-content:center}
     <div class="panel">
         <h2 id="replayTitle">Game Replay</h2>
         <div class="row">
-            function renderChessComReview(data, containerEl) {
-    if (!containerEl) return;
-
-    const whiteAcc = data.white_accuracy ?? 0;
-    const blackAcc = data.black_accuracy ?? 0;
-    const moves = data.moves || [];
-
-    let html = `
-        <div class="review-summary-grid">
-            <div class="review-acc-box">
-                <div>White Accuracy</div>
-                <div class="review-acc-score">${whiteAcc}%</div>
-            </div>
-            <div class="review-acc-box">
-                <div>Black Accuracy</div>
-                <div class="review-acc-score">${blackAcc}%</div>
-            </div>
-        </div>
-        <div class="review-moves-list" style="max-height: 260px; overflow-y: auto;">
-    `;
-
-    moves.forEach((m) => {
-        const moveNum = Math.ceil(m.ply / 2);
-        const prefix = m.side === "white" ? `${moveNum}.` : `${moveNum}...`;
-        const label = m.classification || "Good";
-        const badgeClass = "badge-" + label.replace(/\s+/g, "-");
-        const evalText = typeof m.eval_cp === "number" ? (m.eval_cp / 100).toFixed(2) : "";
-        const bestHint = (["Inaccuracy", "Mistake", "Missed Win", "Blunder"].includes(label) && m.best_uci)
-            ? ` <small style="opacity:0.8;">(Best: ${m.best_uci})</small>`
-            : "";
-
-        html += `
-            <div class="review-move-row">
-                <span><strong>${prefix}</strong> ${m.uci || m.san || ""}${bestHint}</span>
-                <span>
-                    <small style="margin-right:8px; opacity:0.75;">${evalText}</small>
-                    <span class="badge-review ${badgeClass}">${label}</span>
-                </span>
-            </div>
-        `;
-    });
-
-    html += `</div>`;
-    containerEl.innerHTML = html;
-}
 <button class="secondary" onclick="copyReplayLink()">Share Game</button>
             <button class="primary" onclick="analyseReplay()">Analyse Game with Stockfish</button>
         </div>
@@ -3077,6 +2991,21 @@ function reviewWinningSacrifice(position,side,square,afterScore,ply=0){
 }
 
 
+function reviewClassifyEngineMove({loss,matchesEngineBest,isBook,isWinningSacrifice,isGreatCandidate}){
+    if(isBook)return "Book";
+    if(!Number.isFinite(loss))return "Not evaluated";
+    // A severe evaluation loss always wins over Best/Great/Brilliant heuristics.
+    if(loss>20)return "Blunder";
+    // These labels require both a top-engine move and a small evaluation loss.
+    if(isWinningSacrifice&&matchesEngineBest&&loss<=2)return "Brilliant";
+    if(isGreatCandidate&&matchesEngineBest&&loss<=2)return "Great";
+    if(matchesEngineBest&&loss<=2)return "Best move";
+    if(loss<=2)return "Excellent";
+    if(loss<=5)return "Good move";
+    if(loss<=10)return "Inaccuracy";
+    if(loss<=20)return "Mistake";
+    return "Blunder";
+}
 function reviewMoveName(uci){
     if(!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(String(uci||"")))return "";
     return uci.slice(0,2)+" → "+uci.slice(2,4)+(uci.length>4?"="+uci[4].toUpperCase():"");
@@ -3291,48 +3220,62 @@ async function analyseReplay(){
                 good++;analysed++;
             }else if(before!==null&&after!==null){
                 const variantBefore=variantScores[index],variantAfter=variantScores[index+1];
-                if(variantBefore!==null&&variantBefore!==undefined&&variantAfter!==null&&variantAfter!==undefined){
-                    const beforeChance=reviewWinPercent((mover==="white"?variantBefore:-variantBefore)*100);
-                    const afterChance=reviewWinPercent((mover==="white"?variantAfter:-variantAfter)*100);
-                    loss=Math.max(0,beforeChance-afterChance);
-                }else{
-                    const beforeChance=reviewWinPercent((mover==="white"?before:-before)*100);
-                    const afterChance=reviewWinPercent((mover==="white"?after:-after)*100);
-                    loss=Math.max(0,beforeChance-afterChance);
-                }
+                // Chess.com-style move quality is based on Stockfish's before/after
+                // evaluation, not the separate low-depth Mouseslip estimate.
+                const beforeChance=reviewWinPercent((mover==="white"?before:-before)*100);
+                const afterChance=reviewWinPercent((mover==="white"?after:-after)*100);
+                loss=Math.max(0,beforeChance-afterChance);
                 accuracy=reviewAccuracyFromLoss(loss);
                 analysed++;
-                if(openingBook.positions.has(reviewFenKey(replayStates[index+1],index+1))&&loss<=5){
-                    label="Book";
-                    explanation="This position matches the CC0 opening reference database.";
-                    bookCount++;
-                }else if(variantAfter!==null&&variantAfter!==undefined&&reviewWinningSacrifice(replayStates[index+1],mover,actualTo,variantAfter,index+1)){
-                    label="Brilliant";
-                    explanation="A winning sacrifice: the moved piece can be taken, but the resulting position still shows a clear advantage for you.";
-                    brilliantCount++;
-                }else if(matchesEngineBest&&(()=>{
-                    const second=secondScores[index];
-                    if(second===null||second===undefined)return false;
+                const isBook=openingBook.positions.has(reviewFenKey(replayStates[index+1],index+1));
+                const isWinningSacrifice=variantAfter!==null&&variantAfter!==undefined&&
+                    reviewWinningSacrifice(replayStates[index+1],mover,actualTo,variantAfter,index+1);
+                const second=secondScores[index];
+                let greatGap=null,isGreatCandidate=false;
+                if(matchesEngineBest&&second!==null&&second!==undefined){
                     const bestForMover=mover==="white"?before:-before;
                     const secondForMover=mover==="white"?second:-second;
-                    const gap=reviewWinPercent(bestForMover*100)-reviewWinPercent(secondForMover*100);
+                    greatGap=reviewWinPercent(bestForMover*100)-reviewWinPercent(secondForMover*100);
+                    const positionChance=reviewWinPercent(bestForMover*100);
                     const prevMove=replayMoves[index-1];
                     const isRecapture=!!(prevMove&&prevMove.captured_piece&&prevMove.captured_piece!=="."&&prevMove.to===move.to&&move.captured_piece&&move.captured_piece!==".");
-                    const positionChance=reviewWinPercent(bestForMover*100);
-                    return gap>=20&&positionChance>=25&&positionChance<=75&&!isRecapture;
-                })()){
-                    label="Great";
-                    explanation="A standout top move: Stockfish’s second choice was at least 20 win-chance points worse in a contested position.";
+                    isGreatCandidate=greatGap>=20&&positionChance>=25&&positionChance<=75&&!isRecapture;
+                }
+                label=reviewClassifyEngineMove({
+                    loss,
+                    matchesEngineBest,
+                    isBook,
+                    isWinningSacrifice,
+                    isGreatCandidate
+                });
+                if(label==="Book"){
+                    explanation="This position matches the CC0 opening reference database.";
+                    bookCount++;
+                }else if(label==="Brilliant"){
+                    explanation="A winning sacrifice confirmed by the Mouseslip position estimate and Stockfish's top-move analysis.";
+                    brilliantCount++;
+                }else if(label==="Great"){
+                    explanation="A standout Stockfish top move in a contested position; the played move also retained the evaluation.";
                     greatCount++;
-                }else if(matchesEngineBest){
-                    label="Best move";
-                    explanation="This matches Stockfish’s top move in its standard-chess baseline analysis.";
+                }else if(label==="Best move"){
+                    explanation="This is Stockfish's top move, and the resulting position retained the evaluation.";
                     bestCount++;
-                }else if(loss<=2){label="Excellent";excellent++;explanation="You gave up very little win chance, using the review’s published win-chance scale.";}
-                else if(loss<=5){label="Good move";good++;explanation="A sound move that gave up only a small amount of estimated win chance.";}
-                else if(loss<=10){label="Inaccuracy";inaccuracies++;explanation="This gave away some win chance. Compare it with the engine suggestion and look for a more accurate move.";}
-                else if(loss<=20){label="Mistake";mistakes++;explanation="This noticeably reduced your estimated win chance.";}
-                else{label="Blunder";blunders++;explanation="This caused a large estimated loss of win chance.";}
+                }else if(label==="Excellent"){
+                    explanation="You gave up very little win chance according to Stockfish's evaluation.";
+                    excellent++;
+                }else if(label==="Good move"){
+                    explanation="A sound move that gave up only a small amount of estimated win chance.";
+                    good++;
+                }else if(label==="Inaccuracy"){
+                    explanation="This gave away some win chance. Compare it with Stockfish's suggestion.";
+                    inaccuracies++;
+                }else if(label==="Mistake"){
+                    explanation="This noticeably reduced your estimated win chance.";
+                    mistakes++;
+                }else if(label==="Blunder"){
+                    explanation="This caused a large loss of win chance according to Stockfish.";
+                    blunders++;
+                }
             }
             if(accuracy===null){
                 if(["Best move","Great","Brilliant","Book","Good move"].includes(label))accuracy=100;
