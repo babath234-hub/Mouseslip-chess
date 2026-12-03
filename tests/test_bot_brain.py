@@ -2,6 +2,7 @@
 from pathlib import Path
 
 html = Path("templates/index.html").read_text(encoding="utf-8")
+review_engine = Path("static/js/mouseslip-review-engine.js").read_text(encoding="utf-8")
 
 required = [
     "async function requestStockfishEvaluation(fen,depth,elo=null)",
@@ -25,13 +26,19 @@ required = [
     "function mouseslipRankTitle(rating)",
     'id="botDifficulty" type="range" min="1" max="4"',
     'if(!forSurvival)botDifficulty=Number(document.getElementById("botDifficulty").value)',
-    "function mouseslipVariantEvaluation(position,sideToMove)",
-    "mouseslipVariantEvaluation(position,side)/100",
-    "Mouseslip one-ply estimate",
 ]
 missing = [item for item in required if item not in html]
 if missing:
     raise SystemExit("Missing bot second-brain behaviour: " + ", ".join(missing))
+
+review_requirements = [
+    "function mouseslipVariantEvaluation(position,sideToMove)",
+    "mouseslipVariantEvaluation(position,side)/100",
+    "Mouseslip one-ply estimate",
+]
+missing_review = [item for item in review_requirements if item not in review_engine]
+if missing_review:
+    raise SystemExit("Missing separated review-engine behaviour: " + ", ".join(missing_review))
 
 if "botSlipChance" in html:
     raise SystemExit("Bot still has a chance to skip an eligible Mouseslip.")
