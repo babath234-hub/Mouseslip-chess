@@ -3202,6 +3202,12 @@ async function analyseReplay(){
                 label="Good move";
                 explanation="The opponent’s king has no safe escape squares. You kept the king trapped.";
                 good++;analysed++;
+            }else if(openingBook.positions.has(reviewFenKey(replayStates[index+1],index+1))){
+                // A recognised opening-book position takes priority over engine
+                // heuristics such as Great, regardless of the estimated score loss.
+                label="Book";
+                explanation="This position matches the CC0 opening reference database.";
+                bookCount++;analysed++;
             }else if(before!==null&&after!==null){
                 const variantBefore=variantScores[index],variantAfter=variantScores[index+1];
                 if(variantBefore!==null&&variantBefore!==undefined&&variantAfter!==null&&variantAfter!==undefined){
@@ -3215,11 +3221,7 @@ async function analyseReplay(){
                 }
                 accuracy=reviewAccuracyFromLoss(loss);
                 analysed++;
-                if(openingBook.positions.has(reviewFenKey(replayStates[index+1],index+1))&&loss<=5){
-                    label="Book";
-                    explanation="This position matches the CC0 opening reference database.";
-                    bookCount++;
-                }else if(variantAfter!==null&&variantAfter!==undefined&&reviewWinningSacrifice(replayStates[index+1],mover,actualTo,variantAfter,index+1)){
+                if(variantAfter!==null&&variantAfter!==undefined&&reviewWinningSacrifice(replayStates[index+1],mover,actualTo,variantAfter,index+1)){
                     label="Brilliant";
                     explanation="A winning sacrifice: the moved piece can be taken, but the resulting position still shows a clear advantage for you.";
                     brilliantCount++;

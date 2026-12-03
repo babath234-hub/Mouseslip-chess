@@ -123,4 +123,18 @@ function resetFacts() {
   );
 }
 
+// The standard position after 1. e4 is in the bundled opening reference.
+// The classifier must give recognised Book positions priority over engine grades.
+const openingData = JSON.parse(fs.readFileSync("static/openings-review.json", "utf8"));
+const afterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b";
+assert.ok(openingData.positions.includes(afterE4), "the opening reference must contain the position after 1. e4");
+assert.ok(
+  html.includes('}else if(openingBook.positions.has(reviewFenKey(replayStates[index+1],index+1))){'),
+  "a recognised opening-book position must be classified before engine-based grades"
+);
+assert.ok(
+  !html.includes('openingBook.positions.has(reviewFenKey(replayStates[index+1],index+1))&&loss<=5'),
+  "Book classification must not be blocked by the estimated win-chance loss"
+);
+
 console.log("Game Review rule tests passed.");
