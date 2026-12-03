@@ -4529,6 +4529,22 @@ app.register_blueprint(create_mega_blueprint(
     check_player_achievements
 ))
 
+@app.route("/api/review", methods=["POST"])
+def review_match():
+    data = request.get_json(silent=True) or {}
+    pgn_text = data.get("pgn", "").strip()
+    depth = min(int(data.get("depth", 14)), 18)
+
+    if not pgn_text:
+        return jsonify({"error": "Missing PGN payload"}), 400
+
+    try:
+        report = analyze_pgn(pgn_text, depth=depth)
+        return jsonify(report), 200
+    except FileNotFoundError:
+        return jsonify({"error": "Stockfish binary not configured on server"}), 500
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 400
 
 if __name__ == "__main__":
     socketio.start_background_task(clock_worker)
