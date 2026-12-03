@@ -7,3 +7,4 @@ simple-websocket==1.1.0
 supabase
 firebase-admin
 python-chess==1.999
+chess
