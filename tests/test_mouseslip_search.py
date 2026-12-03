@@ -2,6 +2,7 @@
 from pathlib import Path
 
 html = Path("templates/index.html").read_text(encoding="utf-8")
+review_engine = Path("static/js/mouseslip-review-engine.js").read_text(encoding="utf-8")
 
 def section(start, end):
     left = html.index(start)
@@ -27,7 +28,9 @@ for state in ("board:copyBoard(board)", "turn:currentTurn", "ep:localEnPassant",
               "gameMoves.length=saved.moveCount"):
     assert state in restore, f"Bot search must preserve game state: {state}"
 
-analysis = section("function mouseslipVariantEvaluation(position,sideToMove){", "async function analyseReplay(){")
+analysis_start = review_engine.index("function mouseslipVariantEvaluation(position,sideToMove){")
+analysis_end = review_engine.index("async function analyseReplay(){", analysis_start)
+analysis = review_engine[analysis_start:analysis_end]
 assert "scoreBotIntendedMove(move,0)" in analysis
 assert ".slice(0,6)" in analysis
 assert "scoreBotIntendedMove(candidate.move,2)" in analysis
