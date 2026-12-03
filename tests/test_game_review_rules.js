@@ -141,6 +141,11 @@ function resetFacts() {
     "a qualified top-engine move may be Great"
   );
   assert.equal(
+    context.reviewClassifyEngineMove({ loss: 1, matchesEngineBest: false, isBook: false, isWinningSacrifice: true, isGreatCandidate: false }),
+    "Excellent",
+    "a sacrifice that is not Stockfish's top move must not be Brilliant"
+  );
+  assert.equal(
     context.reviewClassifyEngineMove({ loss: 50, matchesEngineBest: false, isBook: true, isWinningSacrifice: false, isGreatCandidate: false }),
     "Book",
     "recognised opening-book positions take priority over engine grades"
