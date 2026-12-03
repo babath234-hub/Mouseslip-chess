@@ -188,6 +188,48 @@ header{padding:12px;justify-content:center}
 .review-graph-bar.black-edge{background:var(--red);align-self:center;transform:translateY(50%);border-radius:0 0 3px 3px}
 .review-graph-gap{flex:1;max-width:18px}
 .review-graph-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:.78rem;margin-top:6px}
+/* Chess.com Game Review Badges */
+.review-summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 10px 0;
+    padding: 10px;
+    background: rgba(0, 0, 0, 0.25);
+    border-radius: 8px;
+}
+.review-acc-box {
+    text-align: center;
+    padding: 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+}
+.review-acc-score {
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+.review-move-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.9rem;
+}
+.badge-review {
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    color: #fff;
+}
+.badge-Best { background: #81b64c; }
+.badge-Excellent { background: #96bc4b; }
+.badge-Good { background: #95af8a; }
+.badge-Inaccuracy { background: #f7c631; color: #111; }
+.badge-Mistake { background: #ffa459; color: #111; }
+.badge-Missed-Win { background: #dbac34; color: #111; }
+.badge-Blunder { background: #fa412d; }
 </style>
 </head>
 <body>
@@ -443,7 +485,52 @@ header{padding:12px;justify-content:center}
     <div class="panel">
         <h2 id="replayTitle">Game Replay</h2>
         <div class="row">
-            <button class="secondary" onclick="copyReplayLink()">Share Game</button>
+            function renderChessComReview(data, containerEl) {
+    if (!containerEl) return;
+
+    const whiteAcc = data.white_accuracy ?? 0;
+    const blackAcc = data.black_accuracy ?? 0;
+    const moves = data.moves || [];
+
+    let html = `
+        <div class="review-summary-grid">
+            <div class="review-acc-box">
+                <div>White Accuracy</div>
+                <div class="review-acc-score">${whiteAcc}%</div>
+            </div>
+            <div class="review-acc-box">
+                <div>Black Accuracy</div>
+                <div class="review-acc-score">${blackAcc}%</div>
+            </div>
+        </div>
+        <div class="review-moves-list" style="max-height: 260px; overflow-y: auto;">
+    `;
+
+    moves.forEach((m) => {
+        const moveNum = Math.ceil(m.ply / 2);
+        const prefix = m.side === "white" ? `${moveNum}.` : `${moveNum}...`;
+        const label = m.classification || "Good";
+        const badgeClass = "badge-" + label.replace(/\s+/g, "-");
+        const evalText = typeof m.eval_cp === "number" ? (m.eval_cp / 100).toFixed(2) : "";
+        const bestHint = (["Inaccuracy", "Mistake", "Missed Win", "Blunder"].includes(label) && m.best_uci)
+            ? ` <small style="opacity:0.8;">(Best: ${m.best_uci})</small>`
+            : "";
+
+        html += `
+            <div class="review-move-row">
+                <span><strong>${prefix}</strong> ${m.uci || m.san || ""}${bestHint}</span>
+                <span>
+                    <small style="margin-right:8px; opacity:0.75;">${evalText}</small>
+                    <span class="badge-review ${badgeClass}">${label}</span>
+                </span>
+            </div>
+        `;
+    });
+
+    html += `</div>`;
+    containerEl.innerHTML = html;
+}
+<button class="secondary" onclick="copyReplayLink()">Share Game</button>
             <button class="primary" onclick="analyseReplay()">Analyse Game with Stockfish</button>
         </div>
         <p id="replayShareStatus" class="muted"></p>
