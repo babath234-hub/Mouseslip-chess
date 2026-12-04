@@ -448,6 +448,8 @@ header{padding:12px;justify-content:center}
         <label>Rated game?</label>
         <select id="privateRated"><option value="false">Unrated</option><option value="true">Rated</option></select>
         <button class="primary" onclick="createPrivateLobby()">Create Private Lobby</button>
+        <button class="secondary" onclick="showScreen('friendChallengeScreen')">Friend Challenge from Custom Position</button>
+        <p class="muted">Set up a custom chess position and create a code your friend can use to join.</p>
         <hr>
         <label>Join with room code</label><input id="joinRoomCode" maxlength="6" placeholder="ABC123">
         <button class="secondary" onclick="joinPrivateLobby()">Join Lobby</button>
@@ -572,6 +574,8 @@ header{padding:12px;justify-content:center}
 <section id="friendsScreen" class="screen">
     <div class="panel">
         <h2>Friends</h2>
+        <button class="primary" onclick="showScreen('friendChallengeScreen')">Create Friend Challenge from Custom Position</button>
+        <p class="muted">Set up the board, choose who moves first, then share the lobby code with a friend.</p>
         <label>Add a player</label><input id="friendUsername" placeholder="Username">
         <button class="primary" onclick="sendFriendRequest()">Send Friend Request</button>
         <div id="friendMessage"></div>
