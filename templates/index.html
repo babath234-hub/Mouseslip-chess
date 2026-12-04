@@ -2343,9 +2343,12 @@ socket.on("queue_joined",data=>{
 });
 socket.on("match_error",data=>{
     queueSearching=false;
-    document.getElementById("queueStatus").textContent=data.error||"Could not find a match.";
-    document.getElementById("privateStatus").textContent=data.error||"Could not join the lobby.";
-    if(gameMode==="spectator")document.getElementById("gameStatus").textContent=data.error||"Could not join game.";
+    const message=data.error||"Could not create or join the game.";
+    document.getElementById("queueStatus").textContent=message;
+    document.getElementById("privateStatus").textContent=message;
+    const friendStatus=document.getElementById("friendChallengeStatus");
+    if(friendStatus&&document.querySelector(".screen.active")?.id==="friendChallengeScreen")friendStatus.textContent=message;
+    if(gameMode==="spectator")document.getElementById("gameStatus").textContent=message;
 });
 socket.on("private_lobby_created",data=>{
     privateRoomCode=data.room||data.code;
