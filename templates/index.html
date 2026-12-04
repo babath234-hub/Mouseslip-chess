@@ -3339,7 +3339,7 @@ async function submitMegaPuzzleMove(start,intended,actual){
             renderBoard();
             document.getElementById("gameStatus").textContent=data.lives_remaining===0
                 ?"No lives remaining. Today's puzzle run is over."
-                :"The board has reset. Try the move again.";
+                :"Back to your last correct position. Try the move again.";
             if(data.lives_remaining===0)gameOver=true;
         }
     }catch(error){
