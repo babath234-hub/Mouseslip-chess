@@ -233,7 +233,9 @@ function reviewIsBookPosition(openingBook,position,ply){
     // appears in the book; castling and en-passant rights are already omitted.
     const placement=key.split(" ")[0];
     const placementPositions=openingBook.placementPositions;
-    return !!placementPositions&&typeof placementPositions.has==="function"&&placementPositions.has(placement);
+    return !!placementPositions&&(typeof placementPositions.has==="function"
+        ?placementPositions.has(placement)
+        :Array.isArray(placementPositions)&&placementPositions.includes(placement));
 }
 
 async function analyseReplay(){
@@ -266,7 +268,7 @@ async function analyseReplay(){
         });
         let openingBook={positions:new Set(),placementPositions:new Set(),named:{}};
         try{
-            const bookResponse=await fetch("/static/openings-review.json?v=20261204-bookfix1");
+            const bookResponse=await fetch("/static/openings-review.json?v=20261204-bookfix2",{cache:"no-store"});
             if(bookResponse.ok){
                 const bookData=await bookResponse.json();
                 const positions=new Set(bookData.positions||[]);
