@@ -183,6 +183,42 @@ function resetFacts() {
     false,
     "positions absent from the opening book must not be labelled Book"
   );
+  assert.equal(
+    context.reviewIsBookPosition({ positions: new Set(), placementPositions: new Set([e4Key.split(" ")[0]]) }, afterE4, 0),
+    true,
+    "the e4 book position must still be recognised if replay side-to-move metadata is wrong"
+  );
+}
+
+
+{
+  const afterE4 = standardBoard.map(row => row.slice());
+  afterE4[6][4] = ".";
+  afterE4[4][4] = "P";
+  const placement = context.reviewFenKey(afterE4, 1).split(" ")[0];
+  assert.equal(
+    context.reviewIsBookPosition({ positions: new Set(), placementPositions: [placement] }, afterE4, 0),
+    true,
+    "opening-book placement fallback must also accept a plain JSON array"
+  );
+  assert.equal(
+    context.reviewClassifyEngineMove({
+      loss: 0, matchesEngineBest: true, isBook: context.reviewIsBookPosition(
+        { positions: new Set(), placementPositions: new Set([placement]) }, afterE4, 0
+      ), isWinningSacrifice: false, isGreatCandidate: true
+    }),
+    "Book",
+    "the recognised e4 position must be Book, never Great, even when it also meets the Great heuristic"
+  );
+}
+{
+  const html = fs.readFileSync("templates/index.html", "utf8");
+  assert.match(html, /mouseslip-review-engine\.js\?v=20261204-bookfix2/,
+    "the review engine script URL must be versioned after the cache fix");
+  assert.match(reviewEngine, /openings-review\.json\?v=20261204-bookfix2/,
+    "the opening-book data URL must use the same updated asset version");
+  assert.match(reviewEngine, /openings-review\.json\?v=20261204-bookfix2",\s*\{\s*cache:\s*"no-store"\s*\}/,
+    "the opening-book fetch must bypass a stale browser cache");
 }
 
 console.log("Game Review rule tests passed.");
