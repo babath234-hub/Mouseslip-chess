@@ -37,6 +37,13 @@ header{background:#171c29;border-bottom:1px solid var(--border);padding:13px 20p
 #accountBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .avatar-circle{width:42px;height:42px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#2c3850;border:2px solid #6b88ad;color:white;font-size:25px;overflow:hidden;vertical-align:middle;flex:0 0 auto}
 .avatar-circle img{width:100%;height:100%;object-fit:cover}
+.avatar-circle{cursor:zoom-in}
+.avatar-preview-overlay{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;animation:avatarPreviewFade .16s ease}
+.avatar-preview-content{width:min( min(78vw,560px),560px);height:min(78vw,560px);max-width:78vh;max-height:78vh;aspect-ratio:1;border-radius:50%;border:5px solid #8ebcff;background:#2c3850;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 18px 70px #0009;font-size:min(48vh,320px);line-height:1}
+.avatar-preview-content img{width:100%;height:100%;object-fit:cover}
+.avatar-preview-close{position:absolute;top:22px;right:24px;border:0;border-radius:50%;width:44px;height:44px;font-size:28px;background:#fff;color:#111;cursor:pointer}
+@keyframes avatarPreviewFade{from{opacity:0}to{opacity:1}}
+
 .avatar-choice{width:58px;height:58px;border:2px solid var(--border);border-radius:12px;background:var(--panel2);font-size:30px;color:white}
 .avatar-choice.selected{border-color:var(--accent);box-shadow:0 0 0 2px #65a9ff55}
 .avatar-picker{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0 16px}
@@ -1012,6 +1019,42 @@ function avatarMarkup(avatar,size=44){
     }
     return `<span class="avatar-circle" style="width:${width}px;height:${width}px">${escapeHTML(PLATFORM_AVATARS[value]||"♟")}</span>`;
 }
+function openAvatarPreview(avatarElement){
+    if(!avatarElement)return;
+    const overlay=document.createElement("div");
+    overlay.className="avatar-preview-overlay";
+    overlay.setAttribute("role","dialog");
+    overlay.setAttribute("aria-modal","true");
+    overlay.setAttribute("aria-label","Profile picture preview");
+    const close=document.createElement("button");
+    close.className="avatar-preview-close";
+    close.type="button";
+    close.setAttribute("aria-label","Close profile picture");
+    close.textContent="×";
+    const enlarged=document.createElement("div");
+    enlarged.className="avatar-preview-content";
+    const image=avatarElement.querySelector("img");
+    if(image){
+        const copy=document.createElement("img");
+        copy.src=image.currentSrc||image.src;
+        copy.alt="Enlarged profile avatar";
+        enlarged.appendChild(copy);
+    }else{
+        enlarged.textContent=avatarElement.textContent.trim()||"♟";
+    }
+    const closePreview=()=>{overlay.remove();document.removeEventListener("keydown",onPreviewKeydown);};
+    const onPreviewKeydown=(event)=>{if(event.key==="Escape")closePreview();};
+    overlay.addEventListener("click",event=>{if(event.target===overlay||event.target===close)closePreview();});
+    close.addEventListener("click",closePreview);
+    overlay.append(close,enlarged);
+    document.body.appendChild(overlay);
+    document.addEventListener("keydown",onPreviewKeydown);
+    close.focus();
+}
+document.addEventListener("click",event=>{
+    const avatar=event.target.closest(".avatar-circle");
+    if(avatar)openAvatarPreview(avatar);
+});
 function renderAvatarChoices(){
     const container=document.getElementById("avatarChoices");
     if(!container)return;
