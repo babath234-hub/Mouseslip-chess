@@ -183,6 +183,11 @@ function resetFacts() {
     false,
     "positions absent from the opening book must not be labelled Book"
   );
+  assert.equal(
+    context.reviewIsBookPosition({ positions: new Set(), placementPositions: new Set([e4Key.split(" ")[0]]) }, afterE4, 0),
+    true,
+    "the e4 book position must still be recognised if replay side-to-move metadata is wrong"
+  );
 }
 
 console.log("Game Review rule tests passed.");
