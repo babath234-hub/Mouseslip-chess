@@ -409,6 +409,12 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             accepted_actual = step.get("acceptable_actual") or [step.get("actual", expected_intended)]
             if isinstance(accepted_actual, dict):
                 accepted_actual = [accepted_actual]
+            # In standard chess puzzles, the original solution move itself is
+            # also a valid successful landing square. A Mouseslip may land on
+            # that square even when the puzzle step's configured slipped move
+            # is different, so accept either destination.
+            if puzzle.get("puzzle_type") == "normal_chess":
+                accepted_actual = list(accepted_actual) + [expected_intended]
             intended_ok = move_matches(expected_intended, intended)
             actual_ok = any(move_matches(candidate, actual) for candidate in accepted_actual)
 
