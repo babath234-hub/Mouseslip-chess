@@ -225,8 +225,15 @@ function reviewIsBookPosition(openingBook,position,ply){
     if(!openingBook||!position)return false;
     const key=reviewFenKey(position,ply);
     const positions=openingBook.positions;
-    return !!positions&&(typeof positions.has==="function"?positions.has(key):
+    const exactMatch=!!positions&&(typeof positions.has==="function"?positions.has(key):
         Array.isArray(positions)&&positions.includes(key));
+    if(exactMatch)return true;
+    // Replay records can occasionally carry an incorrect side-to-move flag.
+    // The opening reference is still useful when the exact same board layout
+    // appears in the book; castling and en-passant rights are already omitted.
+    const placement=key.split(" ")[0];
+    const placementPositions=openingBook.placementPositions;
+    return !!placementPositions&&typeof placementPositions.has==="function"&&placementPositions.has(placement);
 }
 
 async function analyseReplay(){
@@ -257,12 +264,17 @@ async function analyseReplay(){
             };
             worker.postMessage("uci");
         });
-        let openingBook={positions:new Set(),named:{}};
+        let openingBook={positions:new Set(),placementPositions:new Set(),named:{}};
         try{
-            const bookResponse=await fetch("/static/openings-review.json");
+            const bookResponse=await fetch("/static/openings-review.json?v=20261204-bookfix1");
             if(bookResponse.ok){
                 const bookData=await bookResponse.json();
-                openingBook={positions:new Set(bookData.positions||[]),named:bookData.named||{}};
+                const positions=new Set(bookData.positions||[]);
+                openingBook={
+                    positions,
+                    placementPositions:new Set(Array.from(positions,key=>String(key).split(" ")[0])),
+                    named:bookData.named||{}
+                };
             }
         }catch(bookError){console.warn("Opening book unavailable:",bookError);}
         const openingMatches=[];
