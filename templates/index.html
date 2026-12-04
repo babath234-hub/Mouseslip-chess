@@ -284,7 +284,7 @@ header{padding:12px;justify-content:center}
     </div>
     <div class="panel hidden" id="megaPuzzleAdmin">
         <h2>Puzzle Publisher (Admin)</h2>
-        <p>Schedule a daily puzzle or add a normal-chess puzzle. Each solution contains 1–4 player moves. Every non-final player move must include an opponent_reply. The solution stays on the server and is never sent to players.</p>
+        <p>Schedule a daily puzzle or add a normal-chess puzzle. Solutions can contain as many player moves as needed. Every non-final player move must include an opponent_reply. The solution stays on the server and is never sent to players.</p>
         <label>Puzzle type</label><select id="megaPuzzleAdminType"><option value="daily_mouseslip">Daily Mouseslip</option><option value="normal_chess">Normal Chess</option></select>
         <label>Publish date (daily only; YYYY-MM-DD)</label><input id="megaPuzzleAdminDate" type="date">
         <label>Title</label><input id="megaPuzzleAdminTitle" maxlength="120">
@@ -292,7 +292,7 @@ header{padding:12px;justify-content:center}
         <label>Starting position</label><div id="megaPuzzlePositionEditor" class="position-editor"></div><textarea id="megaPuzzleAdminBoard" class="position-editor-data">[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".","."],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]]</textarea>
         <label>Side to move</label><select id="megaPuzzleAdminSide"><option value="white">White</option><option value="black">Black</option></select>
         <label>Solution JSON</label><textarea id="megaPuzzleAdminSolution" rows="6" placeholder='[{"intended":{"from":"e2","to":"e4"},"actual":{"from":"e2","to":"e3"},"opponent_reply":{"from":"e7","to":"e5"}},{"intended":{"from":"g1","to":"f3"},"actual":{"from":"g1","to":"h3"}}]'></textarea>
-        <label>Length in plies (2–8)</label><input id="megaPuzzleAdminPlies" type="number" min="2" max="8" value="4">
+        <label>Length in plies (2 or more; no maximum)</label><input id="megaPuzzleAdminPlies" type="number" min="2" step="1" value="4">
         <label>Difficulty (1–5)</label><input id="megaPuzzleAdminDifficulty" type="number" min="1" max="5" value="2">
         <button class="primary" onclick="publishMegaPuzzle()">Publish puzzle</button>
         <p id="megaPuzzleAdminMessage"></p>
