@@ -391,7 +391,7 @@ header{padding:12px;justify-content:center}
         <h2>Play Against Bot</h2>
         <label>Bot difficulty: <strong id="botDifficultyLabel">2 — Normal</strong></label>
         <input id="botDifficulty" type="range" min="1" max="4" step="1" value="2" oninput="document.getElementById('botDifficultyLabel').textContent=this.value+' — '+(['','Easy','Normal','Hard','Expert'][Number(this.value)])">
-        <p class="muted">All bots play normal chess without actual mouseslips. Their approximate target strengths are Easy: 250 Elo, Normal: 500 Elo, Hard: 1,000 Elo and Expert: 1,500 Elo. The bot also records a simulated intended square so its move history behaves as though it mouseslipped.</p>
+        <p class="muted">Easy: 250 Elo · Normal: 500 Elo · Hard: 1,000 Elo · Expert: 1,500 Elo</p>
         <label>Your colour</label>
         <select id="botColor"><option value="white">White</option><option value="black">Black</option><option value="random">Random</option></select>
         <label>Time control</label>
