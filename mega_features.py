@@ -482,10 +482,13 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                     and abs(dest[0] - intended_end[0]) <= 1
                     and abs(dest[1] - intended_end[1]) <= 1
                 ]
-            if alternatives and end_square not in alternatives:
-                return jsonify({"error": "The actual move is not an eligible mouseslip destination."}), 400
-            if not alternatives and end_square != intended_end:
-                return jsonify({"error": "There is no eligible mouseslip for this move."}), 400
+            # Standard chess puzzles use the exact legal solution move.
+            # Mouseslip destination checks apply only to Mouseslip puzzle types.
+            if puzzle.get("puzzle_type") != "normal_chess":
+                if alternatives and end_square not in alternatives:
+                    return jsonify({"error": "The actual move is not an eligible mouseslip destination."}), 400
+                if not alternatives and end_square != intended_end:
+                    return jsonify({"error": "There is no eligible mouseslip for this move."}), 400
 
             # Build a visual preview of the move the player actually made.
             # The saved puzzle state still rewinds on an incorrect attempt.
