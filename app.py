@@ -26,38 +26,57 @@ logging.basicConfig(level=logging.INFO)
 
 app = Flask(__name__)
 
-# Stockfish's browser worker requests this WASM file from /static.
-# Download the pinned GPL-3.0 Stockfish 19 lite single-threaded asset
-# when the Render service starts, so players do not depend on a third-party CDN.
-def ensure_stockfish_wasm():
-    wasm_path = os.path.join(os.path.dirname(__file__), "static", "stockfish-worker.wasm")
-    if os.path.isfile(wasm_path) and os.path.getsize(wasm_path) > 1000000:
-        return
-
-    os.makedirs(os.path.dirname(wasm_path), exist_ok=True)
-    urls = [
-        "https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.wasm",
-        "https://unpkg.com/stockfish@19.0.1/bin/stockfish-19-lite-single.wasm",
+# Keep the Stockfish engine and WebAssembly binary on the same origin as
+# the site. This avoids browser-side CDN/CORS failures when a player starts a bot.
+def ensure_stockfish_assets():
+    static_dir = os.path.join(os.path.dirname(__file__), "static")
+    os.makedirs(static_dir, exist_ok=True)
+    assets = [
+        {
+            "filename": "stockfish-engine.js",
+            "package_file": "stockfish-19-lite-single.js",
+            "valid": lambda data: len(data) > 100000 and b"stockfish" in data[:200000].lower(),
+        },
+        {
+            "filename": "stockfish-worker.wasm",
+            "package_file": "stockfish-19-lite-single.wasm",
+            "valid": lambda data: data.startswith(b"\\x00asm") and len(data) > 1000000,
+        },
     ]
-    last_error = None
-    for url in urls:
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mouseslip-Chess/1.0"})
-            with urllib.request.urlopen(req, timeout=30) as response:
-                data = response.read()
-            if not data.startswith(b"\x00asm") or len(data) < 1000000:
-                raise ValueError("Downloaded Stockfish WASM file is invalid or incomplete.")
-            with open(wasm_path, "wb") as wasm_file:
-                wasm_file.write(data)
-            logging.info("Stockfish WASM ready (%s bytes).", len(data))
-            return
-        except Exception as error:
-            last_error = error
-            logging.warning("Could not download Stockfish WASM from %s: %s", url, error)
+    bases = [
+        "https://unpkg.com/stockfish@19.0.1/bin/",
+        "https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/",
+    ]
 
-    logging.error("Stockfish WASM is unavailable; bot games will not initialize: %s", last_error)
+    for asset in assets:
+        path = os.path.join(static_dir, asset["filename"])
+        if os.path.isfile(path):
+            with open(path, "rb") as existing:
+                if asset["valid"](existing.read()):
+                    logging.info("Stockfish asset ready: %s", asset["filename"])
+                    continue
 
-ensure_stockfish_wasm()
+        last_error = None
+        for base in bases:
+            url = base + asset["package_file"]
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mouseslip-Chess/1.0"})
+                with urllib.request.urlopen(req, timeout=30) as response:
+                    data = response.read()
+                if not asset["valid"](data):
+                    raise ValueError("Downloaded Stockfish asset is invalid or incomplete.")
+                with open(path, "wb") as asset_file:
+                    asset_file.write(data)
+                logging.info("Stockfish asset ready: %s (%s bytes)", asset["filename"], len(data))
+                break
+            except Exception as error:
+                last_error = error
+                logging.warning("Could not download %s from %s: %s", asset["filename"], url, error)
+        else:
+            logging.error("Stockfish asset %s is unavailable: %s", asset["filename"], last_error)
+
+
+ensure_stockfish_assets()
 app.config["SECRET_KEY"] = os.environ["FLASK_SECRET_KEY"]
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SECURE"] = True
