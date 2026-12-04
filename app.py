@@ -81,6 +81,8 @@ app.config["SECRET_KEY"] = os.environ["FLASK_SECRET_KEY"]
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SECURE"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=182)
+app.config["SESSION_REFRESH_EACH_REQUEST"] = False
 
 socketio = SocketIO(
     app,
@@ -589,6 +591,7 @@ def register():
         player = result.data[0]
 
         session.clear()
+        session.permanent = True
         session["player_id"] = player["id"]
 
         return jsonify({
