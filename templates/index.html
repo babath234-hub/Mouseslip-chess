@@ -704,16 +704,16 @@ header{padding:12px;justify-content:center}
             <button class="secondary" onclick="checkAcademyAdvancedExample('capture',false)">No</button>
             <p id="academyCaptureAnswer" aria-live="polite"></p>
             <p><strong>Castling:</strong> Can a king castle after it has already moved?</p>
-            <button class="secondary" onclick="checkAcademyAdvancedExample('castling',true)">Yes</button>
-            <button class="secondary" onclick="checkAcademyAdvancedExample('castling',false)">No</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('castling','yes')">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('castling','no')">No</button>
             <p id="academyCastlingAnswer" aria-live="polite"></p>
             <p><strong>Promotion:</strong> Can a pawn promote to a knight?</p>
             <button class="secondary" onclick="checkAcademyAdvancedExample('promotion',true)">Yes</button>
             <button class="secondary" onclick="checkAcademyAdvancedExample('promotion',false)">No</button>
             <p id="academyPromotionAnswer" aria-live="polite"></p>
             <p><strong>Winning:</strong> Does ordinary checkmate end a Mouseslip Chess game?</p>
-            <button class="secondary" onclick="checkAcademyAdvancedExample('winning',true)">Yes</button>
-            <button class="secondary" onclick="checkAcademyAdvancedExample('winning',false)">No</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('winning','yes')">Yes</button>
+            <button class="secondary" onclick="checkAcademyAdvancedExample('winning','no')">No</button>
             <p id="academyWinningAnswer" aria-live="polite"></p>
             <p><strong>Probability:</strong> If there are two eligible alternative destinations, does each have a 50% chance?</p>
             <button class="secondary" onclick="checkAcademyAdvancedExample('probability',true)">Yes</button>
@@ -3481,15 +3481,18 @@ function checkAcademyAdvancedExample(kind,answer){
     const examples={
         pawn:{correctAnswer:"yes",yes:"Correct. e3 is a legal one-square pawn advance and is next to the intended e4 destination.",no:"Not quite. A legal one-square advance to e3 is eligible when e4 is intended and e3 is clear."},
         capture:{correctAnswer:"yes",yes:"Correct. Captures can slip too; e5 is a legal nearby pawn move if the square is clear.",no:"Not quite. The alternative does not have to capture. It must be legal and close to the intended destination."},
-        castling:{correctAnswer:"no",yes:"Not quite. Once the king has moved, its castling rights are lost.",no:"Correct. A king that has moved cannot castle later."},
+        castling:{correctAnswer:"no",yes:"Not quite. Once the king has moved, its castling rights are permanently lost.",no:"Correct. No — a king that has already moved cannot castle later."},
         promotion:{correctAnswer:"yes",yes:"Correct. Promotion choices include queen, rook, bishop and knight.",no:"Not quite. Knight is one of the four standard promotion choices."},
-        winning:{correctAnswer:"no",yes:"Not quite. Checkmate is not the win condition in this variant; capture the king.",no:"Correct. The game is won by capturing the opposing king."},
+        winning:{correctAnswer:"no",yes:"Not quite. No — ordinary checkmate does not end a Mouseslip Chess game. The game is won by capturing the opposing king.",no:"Correct. Ordinary checkmate does not end the game; you must capture the opposing king."},
         probability:{correctAnswer:"yes",yes:"Correct. The two eligible alternatives are equally likely, so each has a 50% chance.",no:"Not quite. With two equally likely eligible alternatives, each has a 50% chance."}
     };
-    const example=examples[kind],target=document.getElementById("academy"+kind[0].toUpperCase()+kind.slice(1)+"Answer");
+    const example=examples[kind];
+    const target=document.getElementById("academy"+kind[0].toUpperCase()+kind.slice(1)+"Answer");
     if(!example||!target)return;
-    const selectedAnswer=(answer===true||String(answer).trim().toLowerCase()==="yes")?"yes":"no";
-    target.textContent=selectedAnswer===example.correctAnswer?example.yes:example.no;
+    const selectedAnswer=String(answer).trim().toLowerCase();
+    const isCorrect=selectedAnswer===example.correctAnswer;
+    target.textContent=isCorrect?example.yes:example.no;
+    target.dataset.result=isCorrect?"correct":"incorrect";
 }
 // SURVIVAL, TRAINING AND OPENING PRACTICE
 let survivalRound=0;
