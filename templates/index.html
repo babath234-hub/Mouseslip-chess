@@ -2061,17 +2061,15 @@ async function botMove(){
             return;
         }
         const destinations=getLegalMoves(move.from[0],move.from[1]);
-        const pretendSlip=findPretendBotIntendedSquare(move,destinations);
         if(generation!==botGeneration||startedAt!==gameStartTime||mode!==gameMode||turn!==currentTurn||gameOver)return;
         const movingColor=currentTurn;
-        const actualDestination=move.to;
-        const intendedSquare=pretendSlip?pretendSlip.intended:actualDestination;
-        const eligible=pretendSlip?pretendSlip.eligible:[];
+        const intendedSquare=move.to;
+        const eligible=eligibleSlipDestinations(move.from,intendedSquare,destinations);
+        // Bots mouseslip on 40% of moves when at least one eligible alternative exists.
+        const actualDestination=chooseSlip(move.from,intendedSquare,destinations,0.4);
         lastIntendedMove=null;
         window.lastIntendedSquare=squareName(intendedSquare[0],intendedSquare[1]);
         window.lastSlipDetails={eligible,all:destinations};
-        // Play the exact Stockfish move. The simulated slip exists only in the
-        // intended-square metadata; it never changes the bot's actual move.
         const captured=applyLocalMove(move.from,actualDestination,move.promotion||"q");
         if(movingColor!==myColor&&(actualDestination[0]!==intendedSquare[0]||actualDestination[1]!==intendedSquare[1])){
             lastIntendedMove={from:move.from,to:intendedSquare};
