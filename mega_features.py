@@ -487,6 +487,26 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             if not alternatives and end_square != intended_end:
                 return jsonify({"error": "There is no eligible mouseslip for this move."}), 400
 
+            # Build a visual preview of the move the player actually made.
+            # The saved puzzle state still rewinds on an incorrect attempt.
+            if normal_board is not None:
+                preview_board = normal_board.copy()
+                preview_board.push(actual_chess_move)
+                attempted_board = [
+                    [
+                        preview_board.piece_at(chess.square(col, 7 - row)).symbol()
+                        if preview_board.piece_at(chess.square(col, 7 - row)) else "."
+                        for col in range(8)
+                    ]
+                    for row in range(8)
+                ]
+            else:
+                preview_board, _, _ = apply_move_fn(
+                    [row[:] for row in board], start_square, end_square,
+                    actual.get("promotion") or promotion, ep
+                )
+                attempted_board = preview_board
+
             correct = intended_ok and actual_ok
             lives = int(run.get("lives_remaining", 10))
             if not correct:
@@ -615,6 +635,8 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 "lives_remaining": lives, "puzzle_completed": completed,
                 "step_index": step_index, "retry_from_start": not correct,
                 "board": board, "side_to_move": side,
+                "attempted_board": attempted_board,
+                "attempted_side_to_move": ("black" if side == "white" else "white") if not correct else side,
                 "puzzle_streak": puzzle_streak,
                 "run": updated.data[0] if updated.data else update_values
             })
