@@ -409,12 +409,11 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             accepted_actual = step.get("acceptable_actual") or [step.get("actual", expected_intended)]
             if isinstance(accepted_actual, dict):
                 accepted_actual = [accepted_actual]
-            # In standard chess puzzles, the original solution move itself is
-            # also a valid successful landing square. A Mouseslip may land on
-            # that square even when the puzzle step's configured slipped move
-            # is different, so accept either destination.
-            if puzzle.get("puzzle_type") == "normal_chess":
-                accepted_actual = list(accepted_actual) + [expected_intended]
+            # Puzzle correctness is determined by where the piece actually
+            # lands. If a Mouseslip lands on the intended solution square, count
+            # it as correct even when the player originally selected another
+            # eligible square. Apply this consistently to both puzzle types.
+            accepted_actual = list(accepted_actual) + [expected_intended]
             intended_ok = move_matches(expected_intended, intended)
             actual_ok = any(move_matches(candidate, actual) for candidate in accepted_actual)
 
@@ -516,11 +515,10 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 )
                 attempted_board = preview_board
 
-            # In a normal chess puzzle, the move that actually lands on the
-            # solution square is what matters: the player's intended square may
-            # differ because Mouseslip redirected the move. Daily Mouseslip
-            # puzzles additionally require the intended move to match.
-            correct = actual_ok if puzzle.get("puzzle_type") == "normal_chess" else (intended_ok and actual_ok)
+            # The actual landing square determines whether the puzzle move
+            # is correct. The intended square may differ because Mouseslip
+            # redirected the piece; do not reject a correct landing.
+            correct = actual_ok
             lives = int(run.get("lives_remaining", 10))
             if not correct:
                 lives = max(0, lives - 1)
