@@ -391,7 +391,7 @@ header{padding:12px;justify-content:center}
         <h2>Play Against Bot</h2>
         <label>Bot difficulty: <strong id="botDifficultyLabel">2 — Normal</strong></label>
         <input id="botDifficulty" type="range" min="1" max="4" step="1" value="2" oninput="document.getElementById('botDifficultyLabel').textContent=this.value+' — '+(['','Easy','Normal','Hard','Expert'][Number(this.value)])">
-        <p class="muted">Easy (~500 Elo): capture/check focus. Normal (~1500 Elo): avoids obvious lower-value attackers. Hard (~2000 Elo): quick Stockfish evaluation of every eligible slip. Expert: full-strength Stockfish evaluates every eligible slip without a strength cap.</p>
+        <p class="muted">All bots play normal chess without actual mouseslips. Their approximate target strengths are Easy: 250 Elo, Normal: 500 Elo, Hard: 1,000 Elo and Expert: 1,500 Elo. The bot also records a simulated intended square so its move history behaves as though it mouseslipped.</p>
         <label>Your colour</label>
         <select id="botColor"><option value="white">White</option><option value="black">Black</option><option value="random">Random</option></select>
         <label>Time control</label>
@@ -1892,14 +1892,16 @@ function getStockfishWorker(){
 }
 async function requestStockfishMove(){
     const worker=await getStockfishWorker();
+    // These deliberately shallow/limited settings approximate the requested
+    // beginner-to-club Elo bands. Elo is not an exact promise across positions.
     const settings={
-        1:{skill:0,depth:4},
-        2:{skill:5,depth:8},
-        3:{skill:12,depth:13},
-        4:{skill:20,depth:20},
-        5:{skill:20,depth:22},
-        6:{skill:20,depth:24}
-    }[Number(botDifficulty)]||{skill:5,depth:8};
+        1:{skill:0,depth:1},
+        2:{skill:1,depth:3},
+        3:{skill:5,depth:6},
+        4:{skill:8,depth:9},
+        5:{skill:12,depth:12},
+        6:{skill:16,depth:15}
+    }[Number(botDifficulty)]||{skill:1,depth:3};
     worker.postMessage("setoption name UCI_LimitStrength value false");
     worker.postMessage("setoption name Skill Level value "+settings.skill);
     worker.postMessage("position fen "+boardToStockfishFEN());
@@ -1914,29 +1916,17 @@ function stockfishMoveToLocal(uci,moves){
     const from=[8-Number(uci[1]),FILES.indexOf(uci[0])];
     const to=[8-Number(uci[3]),FILES.indexOf(uci[2])];
     const exact=moves.find(move=>move.from[0]===from[0]&&move.from[1]===from[1]&&move.to[0]===to[0]&&move.to[1]===to[1]);
-    if(exact)return exact;
-
-    // Mouseslip Chess can permit a different move set from standard chess.
-    // Preserve Stockfish's chosen piece and select its closest legal destination.
-    const samePiece=moves.filter(move=>move.from[0]===from[0]&&move.from[1]===from[1]);
-    const candidates=samePiece.length?samePiece:moves;
-    if(!candidates.length)return null;
-    return candidates.reduce((best,move)=>{
-        const sourcePenalty=samePiece.length?0:(Math.abs(move.from[0]-from[0])+Math.abs(move.from[1]-from[1]))*4;
-        const targetDistance=Math.abs(move.to[0]-to[0])+Math.abs(move.to[1]-to[1]);
-        const score=sourcePenalty+targetDistance;
-        return !best||score<best.score?{move,score}:best;
-    },null).move;
+    // A bot must make an actual standard-chess move. Never substitute a
+    // nearby Mouseslip-legal move when Stockfish's move is not legal locally.
+    if(!exact)return null;
+    return {...exact,promotion:uci[4]||"q"};
 }
 async function chooseStockfishBotMove(){
     const moves=allMovesFor(currentTurn);
     if(!moves.length)return null;
 
-    // In Mouseslip Chess, capturing the king wins immediately at every difficulty.
-    const enemyKing=currentTurn==="white"?"k":"K";
-    const winningMove=moves.find(move=>board[move.to[0]][move.to[1]]===enemyKing);
-    if(winningMove)return winningMove;
-
+    // Bots use standard chess: Stockfish's legal move is authoritative, and
+    // they never capture a king or replace a move with a Mouseslip destination.
     try{
         const uci=await requestStockfishMove();
         const selected=stockfishMoveToLocal(uci,moves);
@@ -1998,6 +1988,20 @@ function simulateSlipPosition(move,destination){
 function randomSlipChoice(candidates){
     return candidates[Math.floor(Math.random()*candidates.length)];
 }
+function findPretendBotIntendedSquare(move,destinations){
+    // Pick an intended square for which the bot's real, standard-chess
+    // destination would have been one of the eligible Mouseslip outcomes.
+    // This changes only the recorded intention; the bot still plays move.to.
+    const candidates=[];
+    for(const intended of destinations){
+        if(intended[0]===move.to[0]&&intended[1]===move.to[1])continue;
+        const eligible=eligibleSlipDestinations(move.from,intended,destinations);
+        if(eligible.some(square=>square[0]===move.to[0]&&square[1]===move.to[1])){
+            candidates.push({intended,eligible});
+        }
+    }
+    return candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:null;
+}
 async function chooseBotSlipDestination(move,alternatives){
     if(!alternatives.length)return move.to;
     const level=Number(botDifficulty);
@@ -2057,20 +2061,22 @@ async function botMove(){
             return;
         }
         const destinations=getLegalMoves(move.from[0],move.from[1]);
-        const alternatives=eligibleSlipDestinations(move.from,move.to,destinations);
-        const isKingCapture=board[move.to[0]][move.to[1]].toLowerCase()==="k";
-        // Brain one selects the intended move. Brain two can only choose an eligible slip square.
-        const destination=isKingCapture?move.to:(alternatives.length?await chooseBotSlipDestination(move,alternatives):move.to);
+        const pretendSlip=findPretendBotIntendedSquare(move,destinations);
         if(generation!==botGeneration||startedAt!==gameStartTime||mode!==gameMode||turn!==currentTurn||gameOver)return;
         const movingColor=currentTurn;
+        const actualDestination=move.to;
+        const intendedSquare=pretendSlip?pretendSlip.intended:actualDestination;
+        const eligible=pretendSlip?pretendSlip.eligible:[];
         lastIntendedMove=null;
-        window.lastIntendedSquare=squareName(move.to[0],move.to[1]);
-        window.lastSlipDetails={eligible:alternatives,all:destinations};
-        const captured=applyLocalMove(move.from,destination,randomPromotion());
-        if(movingColor!==myColor&&(destination[0]!==move.to[0]||destination[1]!==move.to[1])){
-            lastIntendedMove={from:move.from,to:move.to};
+        window.lastIntendedSquare=squareName(intendedSquare[0],intendedSquare[1]);
+        window.lastSlipDetails={eligible,all:destinations};
+        // Play the exact Stockfish move. The simulated slip exists only in the
+        // intended-square metadata; it never changes the bot's actual move.
+        const captured=applyLocalMove(move.from,actualDestination,move.promotion||"q");
+        if(movingColor!==myColor&&(actualDestination[0]!==intendedSquare[0]||actualDestination[1]!==intendedSquare[1])){
+            lastIntendedMove={from:move.from,to:intendedSquare};
         }
-        playGameSound(destination[0]!==move.to[0]||destination[1]!==move.to[1]?"slip":captured&&captured!=="."?"capture":"move");
+        playGameSound(actualDestination[0]!==intendedSquare[0]||actualDestination[1]!==intendedSquare[1]?"slip":captured&&captured!=="."?"capture":"move");
         currentTurn=currentTurn==="white"?"black":"white";
         if(botIncrement){
             if(movingColor==="white")whiteTime+=botIncrement;else blackTime+=botIncrement;
