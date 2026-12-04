@@ -625,6 +625,7 @@ def login():
             }), 401
 
         session.clear()
+        session.permanent = True
         session["player_id"] = player["id"]
 
         return jsonify({
