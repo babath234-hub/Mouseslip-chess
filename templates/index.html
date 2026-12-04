@@ -1933,20 +1933,22 @@ function getStockfishWorker(){
 }
 async function requestStockfishMove(){
     const worker=await getStockfishWorker();
-    // These deliberately shallow/limited settings approximate the requested
-    // beginner-to-club Elo bands. Elo is not an exact promise across positions.
     const survivalTier=gameMode==="survival"&&survivalActive?getSurvivalTier():null;
+    const regularSettings={
+        1:{elo:250,skill:0,depth:2},
+        2:{elo:500,skill:2,depth:4},
+        3:{elo:1000,skill:6,depth:7},
+        4:{elo:1500,skill:10,depth:10}
+    };
     const settings=survivalTier
-        ?{skill:survivalTier.skill,depth:survivalTier.depth}
-        :({
-            1:{skill:0,depth:1},
-            2:{skill:1,depth:3},
-            3:{skill:5,depth:6},
-            4:{skill:8,depth:9},
-            5:{skill:12,depth:12},
-            6:{skill:16,depth:15}
-        }[Number(botDifficulty)]||{skill:1,depth:3});
-    worker.postMessage("setoption name UCI_LimitStrength value false");
+        ?{elo:survivalTier.elo,skill:survivalTier.skill,depth:survivalTier.depth}
+        :(regularSettings[Number(botDifficulty)]||regularSettings[2]);
+
+    // Stockfish's UCI_Elo limiter supports a minimum of 1320 Elo.
+    // Below that, use Skill Level plus a shallow search to create weaker play.
+    const canLimitByElo=settings.elo>=1320;
+    worker.postMessage("setoption name UCI_LimitStrength value "+(canLimitByElo?"true":"false"));
+    if(canLimitByElo)worker.postMessage("setoption name UCI_Elo value "+settings.elo);
     worker.postMessage("setoption name Skill Level value "+settings.skill);
     worker.postMessage("position fen "+boardToStockfishFEN());
     return new Promise((resolve,reject)=>{
@@ -2115,14 +2117,17 @@ async function botMove(){
             ?getSurvivalTier().slip/100
             :0.4;
         const actualDestination=chooseSlip(move.from,intendedSquare,destinations,slipChance);
+        const reallySlipped=actualDestination[0]!==intendedSquare[0]||actualDestination[1]!==intendedSquare[1];
+        const pretendSlip=!reallySlipped?findPretendBotIntendedSquare(move,destinations):null;
+        const displayedIntended=pretendSlip?pretendSlip.intended:intendedSquare;
         lastIntendedMove=null;
-        window.lastIntendedSquare=squareName(intendedSquare[0],intendedSquare[1]);
-        window.lastSlipDetails={eligible,all:destinations};
+        window.lastIntendedSquare=squareName(displayedIntended[0],displayedIntended[1]);
+        window.lastSlipDetails={eligible:pretendSlip?pretendSlip.eligible:eligible,all:destinations};
         const captured=applyLocalMove(move.from,actualDestination,move.promotion||"q");
         if(movingColor!==myColor){
-            // Keep the bot's intended-move indicator for every turn, including
-            // turns where the 40% slip roll leaves it on the intended square.
-            lastIntendedMove={from:move.from,to:intendedSquare};
+            // Show the pretend intention when no real slip occurred; the bot
+            // still makes its original legal move on the board.
+            lastIntendedMove={from:move.from,to:displayedIntended};
         }
         playGameSound(actualDestination[0]!==intendedSquare[0]||actualDestination[1]!==intendedSquare[1]?"slip":captured&&captured!=="."?"capture":"move");
         currentTurn=currentTurn==="white"?"black":"white";
