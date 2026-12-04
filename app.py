@@ -38,7 +38,7 @@ def ensure_stockfish_assets():
             "valid": lambda data: len(data) > 10000 and b"stockfish" in data[:200000].lower(),
         },
         {
-            "filename": "stockfish-worker.wasm",
+            "filename": "stockfish-engine.wasm",
             "package_file": "stockfish-19-lite-single.wasm",
             "valid": lambda data: data.startswith(b"\x00asm") and len(data) > 1000000,
         },
