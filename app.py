@@ -948,12 +948,36 @@ def update_player_avatar():
         else:
             return jsonify({"error": "Invalid avatar type."}), 400
 
-        supabase.table("player_profiles").upsert({
-            "player_id": str(player["id"]),
+        profile_table = supabase.table("player_profiles")
+        player_id = str(player["id"])
+        existing = (
+            profile_table.select("player_id")
+            .eq("player_id", player_id)
+            .limit(1)
+            .execute()
+        )
+        avatar_update = {
             "avatar_type": avatar_type,
             "avatar_value": avatar_value,
             "updated_at": utc_now()
-        }, on_conflict="player_id").execute()
+        }
+        if existing.data:
+            profile_table.update(avatar_update).eq("player_id", player_id).execute()
+        else:
+            profile_table.insert({
+                "player_id": player_id,
+                **avatar_update
+            }).execute()
+
+        # Read the saved values back so the UI only reports success if they persisted.
+        saved = (
+            profile_table.select("avatar_type, avatar_value")
+            .eq("player_id", player_id)
+            .limit(1)
+            .execute()
+        )
+        if not saved.data or saved.data[0].get("avatar_type") != avatar_type or saved.data[0].get("avatar_value") != avatar_value:
+            return jsonify({"error": "The avatar could not be confirmed as saved. Please try again."}), 500
         return jsonify({"success": True, "avatar": {"type": avatar_type, "value": avatar_value}})
     except Exception:
         return database_error("saving account avatar")
