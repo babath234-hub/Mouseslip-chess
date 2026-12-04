@@ -385,10 +385,10 @@ header{padding:12px;justify-content:center}
                 <div><h3 id="accountName"></h3><p id="accountRating"></p><p id="accountDailyStreak"></p></div>
             </div>
             <h3>Choose an Avatar</h3>
-            <p>Pick a chess-themed avatar or upload your own picture (PNG, JPG or WebP, up to 2 MB).</p>
+            <p>Pick a chess-themed avatar or upload your own picture (PNG, JPG, GIF or WebP, up to 2 MB). Animated GIFs keep moving.</p>
             <div id="avatarChoices" class="avatar-picker"></div>
             <label>Upload your own picture</label>
-            <input id="avatarUploadInput" type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadAccountAvatar(event)">
+            <input id="avatarUploadInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" onchange="uploadAccountAvatar(event)">
             <div id="avatarMessage"></div>
             <hr>
             <label>Change username</label><input id="newUsername" placeholder="New username">
@@ -1032,33 +1032,37 @@ async function uploadAccountAvatar(event){
     if(!requireLogin())return;
     const file=event.target.files?.[0];
     if(!file)return;
-    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>2*1024*1024){
-        showMessage("avatarMessage","Choose a PNG, JPG or WebP image up to 2 MB.",true);
+    if(!["image/png","image/jpeg","image/gif","image/webp"].includes(file.type)||file.size>2*1024*1024){
+        showMessage("avatarMessage","Choose a PNG, JPG, GIF or WebP image up to 2 MB.",true);
         event.target.value="";return;
     }
     const reader=new FileReader();
     reader.onload=async()=>{
-        const image=new Image();
-        image.onload=async()=>{
-            try{
-                // Store a small square profile image instead of a huge original upload.
+        try{
+            let avatarData=String(reader.result);
+            if(file.type!=="image/gif"){
+                const image=new Image();
+                await new Promise((resolve,reject)=>{
+                    image.onload=resolve;
+                    image.onerror=()=>reject(new Error("That picture could not be opened."));
+                    image.src=avatarData;
+                });
+                // Compress still images, but never draw GIFs to canvas because that removes animation.
                 const canvas=document.createElement("canvas");
                 canvas.width=128;canvas.height=128;
                 const context=canvas.getContext("2d");
                 const scale=Math.max(128/image.width,128/image.height);
                 const width=image.width*scale,height=image.height*scale;
                 context.drawImage(image,(128-width)/2,(128-height)/2,width,height);
-                const compressed=canvas.toDataURL("image/jpeg",0.78);
-                const data=await api("/api/player/avatar",{method:"POST",body:JSON.stringify({type:"upload",value:compressed})});
-                currentUser.avatar=data.avatar;updateAccountUI();
-                showMessage("avatarMessage","Your picture has been saved.");
-            }catch(error){showMessage("avatarMessage",error.message,true)}
-            event.target.value="";
-        };
-        image.onerror=()=>{showMessage("avatarMessage","That picture could not be opened.",true);event.target.value=""};
-        image.src=String(reader.result);
+                avatarData=canvas.toDataURL("image/jpeg",0.78);
+            }
+            const data=await api("/api/player/avatar",{method:"POST",body:JSON.stringify({type:"upload",value:avatarData})});
+            currentUser.avatar=data.avatar;updateAccountUI();
+            showMessage("avatarMessage",file.type==="image/gif"?"Your animated GIF avatar has been saved.":"Your picture has been saved.");
+        }catch(error){showMessage("avatarMessage",error.message,true)}
+        event.target.value="";
     };
-    reader.onerror=()=>showMessage("avatarMessage","Could not read that picture.",true);
+    reader.onerror=()=>{showMessage("avatarMessage","Could not read that picture.",true);event.target.value=""};
     reader.readAsDataURL(file);
 }
 async function searchPlayers(){
