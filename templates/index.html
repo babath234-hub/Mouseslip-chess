@@ -63,6 +63,10 @@ button.danger{background:#6f303b;color:white;border:1px solid #9c4654;border-rad
 button.success{background:#176b4b;color:white;border:1px solid #27986c;border-radius:9px;padding:11px 15px}
 button:hover{filter:brightness(1.12)}
 input,select,textarea{width:100%;background:#111725;border:1px solid var(--border);color:white;border-radius:8px;padding:12px;margin:7px 0 13px}
+.password-field{position:relative;width:100%;margin:7px 0 13px}
+.password-field input{width:100%;margin:0;padding-right:52px}
+.password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:36px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:19px;display:flex;align-items:center;justify-content:center}
+.password-toggle:hover{background:var(--panel2);color:white}
 textarea{resize:vertical;min-height:90px}
 label{color:var(--muted);font-size:14px}
 .button-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
@@ -378,12 +382,12 @@ header{padding:12px;justify-content:center}
         <div id="loggedOutArea">
             <h3>Log in</h3>
             <label>Username</label><input id="loginUsername" autocomplete="username">
-            <label>Password</label><input id="loginPassword" type="password" autocomplete="current-password">
+            <label>Password</label><div class="password-field"><input id="loginPassword" type="password" autocomplete="current-password"><button type="button" class="password-toggle" aria-label="Show password" title="Show password" onclick="togglePasswordVisibility('loginPassword',this)">👁</button></div>
             <button class="primary" onclick="login()">Log in</button>
             <hr>
             <h3>Create an account</h3>
             <label>Username</label><input id="registerUsername" autocomplete="username">
-            <label>Password</label><input id="registerPassword" type="password" autocomplete="new-password">
+            <label>Password</label><div class="password-field"><input id="registerPassword" type="password" autocomplete="new-password"><button type="button" class="password-toggle" aria-label="Show password" title="Show password" onclick="togglePasswordVisibility('registerPassword',this)">👁</button></div>
             <button class="primary" onclick="register()">Register</button>
         </div>
         <div id="loggedInArea" class="hidden">
@@ -1170,6 +1174,15 @@ function updateAccountUI(){
         document.getElementById("newUsername").value=currentUser.username;
         renderAvatarChoices();
     }
+}
+function togglePasswordVisibility(inputId,button){
+    const input=document.getElementById(inputId);
+    if(!input)return;
+    const showing=input.type==="password";
+    input.type=showing?"text":"password";
+    button.textContent=showing?"🙈":"👁";
+    button.setAttribute("aria-label",showing?"Hide password":"Show password");
+    button.title=showing?"Hide password":"Show password";
 }
 async function login(){
     const username=document.getElementById("loginUsername").value.trim();
