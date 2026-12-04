@@ -299,12 +299,12 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                     test_board.castling_rights |= chess.BB_A8
                 if not test_board.is_valid():
                     return jsonify({"error": "Normal-chess puzzle position is not valid under standard chess rules."}), 400
-            if not isinstance(solution, list) or not 2 <= len(solution) <= 4:
-                return jsonify({"error": "Provide a 2 to 4 move solution."}), 400
+            if not isinstance(solution, list) or len(solution) < 2:
+                return jsonify({"error": "Provide a solution containing at least 2 player moves."}), 400
             if not isinstance(difficulty, int) or not 1 <= difficulty <= 5:
                 return jsonify({"error": "Difficulty must be between 1 and 5."}), 400
-            if not isinstance(solution_plies, int) or not 2 <= solution_plies <= 8:
-                return jsonify({"error": "Puzzle length must be 2 to 4 moves."}), 400
+            if not isinstance(solution_plies, int) or solution_plies < 2:
+                return jsonify({"error": "Puzzle length must be at least 2 plies."}), 400
             for step in solution:
                 if not isinstance(step, dict) or not isinstance(step.get("intended"), dict) or not isinstance(step.get("actual"), dict):
                     return jsonify({"error": "Each solution step needs intended and actual moves."}), 400
