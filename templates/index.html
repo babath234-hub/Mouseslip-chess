@@ -731,12 +731,33 @@ header{padding:12px;justify-content:center}
 
 <section id="friendChallengeScreen" class="screen">
     <div class="panel">
-        <h2>Friend Challenges</h2>
-        <p>Create a private lobby from the standard starting position, or edit a custom position and challenge a friend from there. Share the generated six-character code with your friend.</p>
-        <button class="primary" onclick="showScreen('onlineSetupScreen')">Create a normal private lobby</button>
-        <button class="secondary" onclick="showScreen('dailyScreen')">Edit a custom starting position</button>
-        <button class="primary" onclick="createPrivateLobby(true)">Create lobby from edited position</button>
+        <h2>Challenge a Friend from a Custom Position</h2>
+        <p>Build your own starting position. Select a piece, then click squares to place it. Choose the erase tool to remove pieces—for example, remove your queen to give your opponent a handicap.</p>
+        <label>Piece to place</label>
+        <select id="friendChallengeEditorPiece">
+            <option value=".">⌫ Erase square</option>
+            <option value="K">White King</option><option value="Q">White Queen</option>
+            <option value="R">White Rook</option><option value="B">White Bishop</option>
+            <option value="N">White Knight</option><option value="P">White Pawn</option>
+            <option value="k">Black King</option><option value="q">Black Queen</option>
+            <option value="r">Black Rook</option><option value="b">Black Bishop</option>
+            <option value="n">Black Knight</option><option value="p">Black Pawn</option>
+        </select>
+        <div id="friendChallengeEditorBoard" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(100%,440px);aspect-ratio:1;margin:12px auto;border:2px solid #333"></div>
+        <div class="row">
+            <button class="secondary" onclick="resetChallengeEditor()">Reset to standard position</button>
+            <button class="secondary" onclick="clearChallengeEditor()">Clear all pieces</button>
+        </div>
+        <label>Who moves first?</label>
+        <select id="friendChallengeSide"><option value="white">White</option><option value="black">Black</option></select>
+        <label>Time control</label>
+        <select id="friendChallengeSeconds"><option value="0">Unlimited</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option><option value="900">15 minutes</option><option value="1800">30 minutes</option></select>
+        <label>Increment</label>
+        <select id="friendChallengeIncrement"><option value="0" selected>0 seconds</option><option value="1">1 second</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option></select>
+        <button class="primary" onclick="createPrivateLobby(true)">Create Custom Position Challenge</button>
         <p id="friendChallengeStatus" aria-live="polite"></p>
+        <p class="muted">A six-character lobby code will appear here. Send it to your friend so they can join the game.</p>
+        <button class="secondary" onclick="showScreen('onlineSetupScreen')">Join a lobby / create a normal game</button>
         <button class="secondary" onclick="showScreen('megaHubScreen')">Back</button>
     </div>
 </section>
@@ -882,9 +903,10 @@ function showScreen(id){
     });
 
     target.classList.add("active");
-    if(id==="dailyScreen"){
+    if(id==="dailyScreen"||id==="friendChallengeScreen"){
         if(!challengeEditorBoard)resetChallengeEditor();
-        loadDailyChallenge();
+        renderChallengeEditor();
+        if(id==="dailyScreen")loadDailyChallenge();
     }
     updateBackButton();
 }
@@ -2271,13 +2293,13 @@ function createPrivateLobby(useCustomPosition=false){
     }
     gameMode="online";gameUnlimited=false;isTournamentGame=false;
     const payload={
-        seconds:Number(document.getElementById("privateSeconds").value),
-        increment:Number(document.getElementById("privateIncrement").value),
+        seconds:Number(document.getElementById(useCustomPosition?"friendChallengeSeconds":"privateSeconds").value),
+        increment:Number(document.getElementById(useCustomPosition?"friendChallengeIncrement":"privateIncrement").value),
         rated:useCustomPosition?false:document.getElementById("privateRated").value==="true"
     };
     if(useCustomPosition){
         payload.starting_position=challengeEditorBoard.map(row=>row.slice());
-        payload.side_to_move=document.getElementById("challengeSide").value;
+        payload.side_to_move=document.getElementById("friendChallengeSide").value;
         payload.castling_rights={white_kingside:false,white_queenside:false,black_kingside:false,black_queenside:false};
     }
     socket.emit("create_private_lobby",payload);
@@ -2327,9 +2349,11 @@ socket.on("match_error",data=>{
 });
 socket.on("private_lobby_created",data=>{
     privateRoomCode=data.room||data.code;
-    document.getElementById("privateStatus").innerHTML=
+    const target=document.querySelector(".screen.active")?.id==="friendChallengeScreen"?"friendChallengeStatus":"privateStatus";
+    const status=document.getElementById(target);
+    if(status)status.innerHTML=
         "<strong style='font-size:24px;letter-spacing:3px'>"+escapeHTML(privateRoomCode)+"</strong>"+
-        "<p>Share this code with your opponent.</p>";
+        "<p>Share this code with your opponent. They can enter it under Play Online → Join with room code.</p>";
 });
 socket.on("match_found",data=>{
     clearBoardArrows();
@@ -2964,24 +2988,32 @@ function resetChallengeEditor(){
     challengeEditorBoard=initialBoard().map(row=>row.slice());
     renderChallengeEditor();
 }
-function renderChallengeEditor(){
-    const target=document.getElementById("challengeEditorBoard");
-    if(!target||!challengeEditorBoard)return;
-    target.innerHTML="";
-    for(let r=0;r<8;r++)for(let c=0;c<8;c++){
-        const piece=challengeEditorBoard[r][c];
-        const button=document.createElement("button");
-        button.type="button";
-        button.textContent=piece==="."?"":PIECES[piece];
-        button.setAttribute("aria-label",FILES[c]+(8-r)+": "+(piece==="."?"empty":piece));
-        button.style.cssText="border:0;border-radius:0;aspect-ratio:1;padding:0;font-size:clamp(18px,5vw,36px);background:" + ((r+c)%2===0?"#e8edf5":"#7795b5") + ";color:"+(piece===piece.toUpperCase()?"#fff":"#111")+";text-shadow:0 1px 2px #555;cursor:pointer";
-        button.onclick=()=>editChallengeSquare(r,c);
-        target.appendChild(button);
-    }
+function clearChallengeEditor(){
+    challengeEditorBoard=Array.from({length:8},()=>Array(8).fill("."));
+    renderChallengeEditor();
 }
-function editChallengeSquare(r,c){
-    const piece=document.getElementById("challengeEditorPiece").value;
-    challengeEditorBoard[r][c]=piece;
+function renderChallengeEditor(){
+    if(!challengeEditorBoard)return;
+    ["challengeEditorBoard","friendChallengeEditorBoard"].forEach(targetId=>{
+        const target=document.getElementById(targetId);
+        if(!target)return;
+        target.innerHTML="";
+        for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+            const piece=challengeEditorBoard[r][c];
+            const button=document.createElement("button");
+            button.type="button";
+            button.textContent=piece==="."?"":PIECES[piece];
+            button.setAttribute("aria-label",FILES[c]+(8-r)+": "+(piece==="."?"empty":piece));
+            button.style.cssText="border:0;border-radius:0;aspect-ratio:1;padding:0;font-size:clamp(18px,5vw,36px);background:" + ((r+c)%2===0?"#e8edf5":"#7795b5") + ";color:"+(piece==="."?"#222":piece===piece.toUpperCase()?"#fff":"#111")+";text-shadow:0 1px 2px #555;cursor:pointer";
+            button.onclick=()=>editChallengeSquare(r,c,targetId==="friendChallengeEditorBoard"?"friendChallengeEditorPiece":"challengeEditorPiece");
+            target.appendChild(button);
+        }
+    });
+}
+function editChallengeSquare(r,c,selectorId="challengeEditorPiece"){
+    const selector=document.getElementById(selectorId);
+    if(!selector)return;
+    challengeEditorBoard[r][c]=selector.value;
     renderChallengeEditor();
 }
 async function loadDailyChallenge(){
