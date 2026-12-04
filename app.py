@@ -923,9 +923,9 @@ def update_player_avatar():
         elif avatar_type == "upload":
             import base64
             import binascii
-            match = re.fullmatch(r"data:(image/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)", avatar_value)
+            match = re.fullmatch(r"data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+)", avatar_value)
             if not match:
-                return jsonify({"error": "Upload a PNG, JPG or WebP image."}), 400
+                return jsonify({"error": "Upload a PNG, JPG, GIF or WebP image."}), 400
             try:
                 image_bytes = base64.b64decode(match.group(2), validate=True)
             except (ValueError, binascii.Error):
@@ -936,7 +936,8 @@ def update_player_avatar():
             valid_image = (
                 (mime == "image/png" and image_bytes.startswith(b"\x89PNG\r\n\x1a\n")) or
                 (mime == "image/jpeg" and image_bytes.startswith(b"\xff\xd8\xff")) or
-                (mime == "image/webp" and image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP")
+                (mime == "image/webp" and image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP") or
+                (mime == "image/gif" and image_bytes[:6] in (b"GIF87a", b"GIF89a"))
             )
             if not valid_image:
                 return jsonify({"error": "The file contents do not match a supported image."}), 400
