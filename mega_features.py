@@ -482,13 +482,13 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                     and abs(dest[0] - intended_end[0]) <= 1
                     and abs(dest[1] - intended_end[1]) <= 1
                 ]
-            # Standard chess puzzles use the exact legal solution move.
-            # Mouseslip destination checks apply only to Mouseslip puzzle types.
-            if puzzle.get("puzzle_type") != "normal_chess":
-                if alternatives and end_square not in alternatives:
-                    return jsonify({"error": "The actual move is not an eligible mouseslip destination."}), 400
-                if not alternatives and end_square != intended_end:
-                    return jsonify({"error": "There is no eligible mouseslip for this move."}), 400
+            # Mouseslip applies to every puzzle type. The actual destination
+            # must be one of the eligible nearby legal squares (or the intended
+            # square when no alternative exists).
+            if alternatives and end_square not in alternatives:
+                return jsonify({"error": "The actual move is not an eligible mouseslip destination."}), 400
+            if not alternatives and end_square != intended_end:
+                return jsonify({"error": "There is no eligible mouseslip for this move."}), 400
 
             # Build a visual preview of the move the player actually made.
             # The saved puzzle state still rewinds on an incorrect attempt.
@@ -510,7 +510,11 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
                 )
                 attempted_board = preview_board
 
-            correct = intended_ok and actual_ok
+            # In a normal chess puzzle, the move that actually lands on the
+            # solution square is what matters: the player's intended square may
+            # differ because Mouseslip redirected the move. Daily Mouseslip
+            # puzzles additionally require the intended move to match.
+            correct = actual_ok if puzzle.get("puzzle_type") == "normal_chess" else (intended_ok and actual_ok)
             lives = int(run.get("lives_remaining", 10))
             if not correct:
                 lives = max(0, lives - 1)
