@@ -1928,14 +1928,17 @@ async function requestStockfishMove(){
     const worker=await getStockfishWorker();
     // These deliberately shallow/limited settings approximate the requested
     // beginner-to-club Elo bands. Elo is not an exact promise across positions.
-    const settings={
-        1:{skill:0,depth:1},
-        2:{skill:1,depth:3},
-        3:{skill:5,depth:6},
-        4:{skill:8,depth:9},
-        5:{skill:12,depth:12},
-        6:{skill:16,depth:15}
-    }[Number(botDifficulty)]||{skill:1,depth:3};
+    const survivalTier=gameMode==="survival"&&survivalActive?getSurvivalTier():null;
+    const settings=survivalTier
+        ?{skill:survivalTier.skill,depth:survivalTier.depth}
+        :({
+            1:{skill:0,depth:1},
+            2:{skill:1,depth:3},
+            3:{skill:5,depth:6},
+            4:{skill:8,depth:9},
+            5:{skill:12,depth:12},
+            6:{skill:16,depth:15}
+        }[Number(botDifficulty)]||{skill:1,depth:3});
     worker.postMessage("setoption name UCI_LimitStrength value false");
     worker.postMessage("setoption name Skill Level value "+settings.skill);
     worker.postMessage("position fen "+boardToStockfishFEN());
@@ -2099,8 +2102,12 @@ async function botMove(){
         const movingColor=currentTurn;
         const intendedSquare=move.to;
         const eligible=eligibleSlipDestinations(move.from,intendedSquare,destinations);
-        // Bots mouseslip on 40% of moves when at least one eligible alternative exists.
-        const actualDestination=chooseSlip(move.from,intendedSquare,destinations,0.4);
+        // Regular bots keep their existing 40% slip rate. Survival uses
+        // the percentage assigned to the current survival tier only.
+        const slipChance=mode==="survival"&&survivalActive
+            ?getSurvivalTier().slip/100
+            :0.4;
+        const actualDestination=chooseSlip(move.from,intendedSquare,destinations,slipChance);
         lastIntendedMove=null;
         window.lastIntendedSquare=squareName(intendedSquare[0],intendedSquare[1]);
         window.lastSlipDetails={eligible,all:destinations};
@@ -3339,10 +3346,32 @@ function startTrainingGame(){
     startBotGame();
     document.getElementById("gameTitle").textContent="Training Mode";
 }
+const survivalTiers=[
+    {name:"Super Super Easy",elo:100,slip:0,skill:0,depth:1},
+    {name:"Super Easy",elo:175,slip:0,skill:0,depth:1},
+    {name:"Easy",elo:250,slip:0,skill:0,depth:2},
+    {name:"Easy/Normal",elo:350,slip:0,skill:1,depth:2},
+    {name:"Normal",elo:500,slip:0,skill:2,depth:3},
+    {name:"Normal/Hard",elo:750,slip:20,skill:4,depth:4},
+    {name:"Hard",elo:1000,slip:30,skill:6,depth:5},
+    {name:"Hard/Expert",elo:1250,slip:35,skill:8,depth:6},
+    {name:"Expert",elo:1500,slip:30,skill:10,depth:7},
+    {name:"Master",elo:2000,slip:35,skill:14,depth:9},
+    {name:"Normal/Hard 2",elo:750,slip:0,skill:4,depth:4},
+    {name:"Hard 2",elo:1000,slip:0,skill:6,depth:5},
+    {name:"Hard/Expert 2",elo:1250,slip:0,skill:8,depth:6},
+    {name:"Expert 2",elo:1500,slip:0,skill:10,depth:7},
+    {name:"Master 2",elo:2000,slip:0,skill:14,depth:9},
+    {name:"Grandmaster",elo:2500,slip:20,skill:18,depth:12}
+];
+function getSurvivalTier(){
+    return survivalTiers[Math.min(Math.max(0,survivalRound-1),survivalTiers.length-1)];
+}
 function startSurvivalGame(){
     if(!requireLogin())return;
     survivalRound=1;survivalActive=true;
-    document.getElementById("survivalStatus").textContent="Round 1 — Easy bot. Win to advance.";
+    const tier=getSurvivalTier();
+    document.getElementById("survivalStatus").textContent="Round 1 — "+tier.name+" · "+tier.elo+" Elo · "+tier.slip+"% Mouseslip. Win to advance.";
     botDifficulty=1;
     document.getElementById("botDifficulty").value="1";
     document.getElementById("botSeconds").value="0";
@@ -3350,19 +3379,20 @@ function startSurvivalGame(){
     startBotGame(true);
     gameMode="survival";
     document.getElementById("gameTitle").textContent="Survival Mode — Round 1";
-    document.getElementById("gameOpponent").textContent="Bot — Easy";
+    document.getElementById("gameOpponent").textContent="Bot — "+tier.name+" ("+tier.elo+" Elo · "+tier.slip+"% Mouseslip)";
 }
 function continueSurvivalRound(){
     if(!survivalActive)return;
     survivalRound++;
-    const difficulty=Math.min(6,Math.ceil(survivalRound/2));
-    botDifficulty=difficulty;
-    document.getElementById("botDifficulty").value=String(Math.min(4,difficulty));
-    document.getElementById("survivalStatus").textContent="Round "+survivalRound+" — "+(["","Easy","Normal","Hard","Expert","Master","Grandmaster"][difficulty])+" bot.";
+    const tier=getSurvivalTier();
+    // The final Grandmaster tier continues for any rounds beyond round 16.
+    botDifficulty=1;
+    document.getElementById("botDifficulty").value="1";
+    document.getElementById("survivalStatus").textContent="Round "+survivalRound+" — "+tier.name+" · "+tier.elo+" Elo · "+tier.slip+"% Mouseslip.";
     startBotGame(true);
     gameMode="survival";
     document.getElementById("gameTitle").textContent="Survival Mode — Round "+survivalRound;
-    document.getElementById("gameOpponent").textContent="Bot — "+(["","Easy","Normal","Hard","Expert","Master","Grandmaster"][difficulty]);
+    document.getElementById("gameOpponent").textContent="Bot — "+tier.name+" ("+tier.elo+" Elo · "+tier.slip+"% Mouseslip)";
 }
 
 // MEGA UPDATE HUB
