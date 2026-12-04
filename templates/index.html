@@ -3489,10 +3489,12 @@ function checkAcademyAdvancedExample(kind,answer){
     const example=examples[kind];
     const target=document.getElementById("academy"+kind[0].toUpperCase()+kind.slice(1)+"Answer");
     if(!example||!target)return;
-    const selectedAnswer=String(answer).trim().toLowerCase();
+    const selectedAnswer=(answer===true||String(answer).trim().toLowerCase()==="yes"||String(answer).trim().toLowerCase()==="true")?"yes":"no";
     const isCorrect=selectedAnswer===example.correctAnswer;
-    target.textContent=isCorrect?example.yes:example.no;
+    target.textContent=(isCorrect?"✓ Correct! ":"✗ Not quite. ")+(isCorrect?example.yes:example.no);
     target.dataset.result=isCorrect?"correct":"incorrect";
+    target.classList.toggle("academy-answer-correct",isCorrect);
+    target.classList.toggle("academy-answer-incorrect",!isCorrect);
 }
 // SURVIVAL, TRAINING AND OPENING PRACTICE
 let survivalRound=0;
