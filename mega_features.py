@@ -521,12 +521,10 @@ def create_mega_blueprint(supabase, require_player, current_player, pseudo_moves
             correct = actual_ok
             lives = int(run.get("lives_remaining", 10))
             if not correct:
+                # Keep the last successfully reached position and solution step.
+                # A failed attempt costs a life, but should only rewind the
+                # attempted move, not restart the entire multi-move puzzle.
                 lives = max(0, lives - 1)
-                board = puzzle.get("starting_position")
-                step_index = 0
-                side = puzzle.get("side_to_move", "white")
-                rights = puzzle.get("castling_rights") or {}
-                ep = None
             else:
                 reply = step.get("opponent_reply") or step.get("reply")
                 if normal_board is not None:
