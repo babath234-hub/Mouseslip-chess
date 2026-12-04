@@ -2423,15 +2423,21 @@ socket.on("match_error",data=>{
     document.getElementById("privateStatus").textContent=message;
     const friendStatus=document.getElementById("friendChallengeStatus");
     if(friendStatus&&document.querySelector(".screen.active")?.id==="friendChallengeScreen")friendStatus.textContent=message;
+    if(friendInviteTargetName){const inviteStatus=document.getElementById("friendMessage");if(inviteStatus)inviteStatus.textContent=message;friendInviteTargetName=null;}
     if(gameMode==="spectator")document.getElementById("gameStatus").textContent=message;
 });
 socket.on("private_lobby_created",data=>{
     privateRoomCode=data.room||data.code;
-    const target=document.querySelector(".screen.active")?.id==="friendChallengeScreen"?"friendChallengeStatus":"privateStatus";
+    const screen=document.querySelector(".screen.active")?.id;
+    const target=friendInviteTargetName?"friendMessage":screen==="friendChallengeScreen"?"friendChallengeStatus":"privateStatus";
     const status=document.getElementById(target);
-    if(status)status.innerHTML=
-        "<strong style='font-size:24px;letter-spacing:3px'>"+escapeHTML(privateRoomCode)+"</strong>"+
-        "<p>Share this code with your opponent. They can enter it under Play Online → Join with room code.</p>";
+    if(status){
+        const recipient=friendInviteTargetName;
+        status.innerHTML=
+            "<strong style='font-size:24px;letter-spacing:3px'>"+escapeHTML(privateRoomCode)+"</strong>"+
+            "<p>"+(recipient?"Send this code to "+escapeHTML(recipient)+". They can enter it under Play Online → Join with room code.":"Share this code with your opponent. They can enter it under Play Online → Join with room code.")+"</p>";
+    }
+    friendInviteTargetName=null;
 });
 socket.on("match_found",data=>{
     clearBoardArrows();
@@ -3016,7 +3022,7 @@ async function loadFriends(){
         const data=await api("/api/friends"),friends=data.friends||[],requests=data.requests||[];
         const outgoing=data.outgoing_requests||[];
         container.innerHTML="<h3>Friends</h3>"+
-            (friends.map(friend=>`<div class="match-card">${escapeHTML(friend.username)} <button class="secondary" onclick="inviteFriend('${escapeHTML(friend.id)}')">Invite to Game</button></div>`).join("")||"<p>No friends yet.</p>")+
+            (friends.map(friend=>`<div class="match-card">${escapeHTML(friend.username)} <button class="secondary" onclick="inviteFriend('${escapeHTML(friend.username)}')">Create Game Code</button></div>`).join("")||"<p>No friends yet.</p>")+
             "<h3>Incoming requests</h3>"+
             (requests.map(request=>`
                 <div class="match-card">${escapeHTML(request.username)}
@@ -3027,9 +3033,18 @@ async function loadFriends(){
             (outgoing.map(request=>`<div class="match-card">${escapeHTML(request.username)} — Pending</div>`).join("")||"<p>No outgoing requests.</p>");
     }catch(error){container.textContent=error.message}
 }
-function inviteFriend(friendId){
+let friendInviteTargetName=null;
+function inviteFriend(friendName){
     if(!requireLogin())return;
-    socket.emit("invite_friend",{friend_id:friendId});
+    friendInviteTargetName=String(friendName||"Friend");
+    const status=document.getElementById("friendMessage");
+    if(status)status.textContent="Creating a game code for "+friendInviteTargetName+"...";
+    gameMode="online";gameUnlimited=false;isTournamentGame=false;
+    socket.emit("create_private_lobby",{
+        seconds:Number(document.getElementById("privateSeconds")?.value||300),
+        increment:Number(document.getElementById("privateIncrement")?.value||0),
+        rated:document.getElementById("privateRated")?.value==="true"
+    });
 }
 async function sendFriendRequest(){
     if(!requireLogin())return;
