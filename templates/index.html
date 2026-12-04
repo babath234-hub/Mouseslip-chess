@@ -2071,7 +2071,9 @@ async function botMove(){
         window.lastIntendedSquare=squareName(intendedSquare[0],intendedSquare[1]);
         window.lastSlipDetails={eligible,all:destinations};
         const captured=applyLocalMove(move.from,actualDestination,move.promotion||"q");
-        if(movingColor!==myColor&&(actualDestination[0]!==intendedSquare[0]||actualDestination[1]!==intendedSquare[1])){
+        if(movingColor!==myColor){
+            // Keep the bot's intended-move indicator for every turn, including
+            // turns where the 40% slip roll leaves it on the intended square.
             lastIntendedMove={from:move.from,to:intendedSquare};
         }
         playGameSound(actualDestination[0]!==intendedSquare[0]||actualDestination[1]!==intendedSquare[1]?"slip":captured&&captured!=="."?"capture":"move");
