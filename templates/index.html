@@ -3466,36 +3466,30 @@ async function submitMegaPuzzleMove(start,intended,actual){
         moveAnimationPending=false;
     }
 }
-function checkAcademyExample(kind,answer){
-    const examples={
-        rook:{correctAnswer:"yes",yes:"Correct. d5 is on the rook's file and one square from the intended d6 destination.",no:"Not quite. d5 is a legal rook destination and is next to d6."},
-        knight:{correctAnswer:"no",yes:"Not quite. d2 moves in the opposite rank direction, so it is excluded.",no:"Correct. A knight cannot slip behind the intended rank direction."}
-    };
-    const example=examples[kind];
-    const target=document.getElementById(kind==="rook"?"academyRookAnswer":"academyKnightAnswer");
-    if(!example||!target)return;
-    const selectedAnswer=(answer===true||String(answer).trim().toLowerCase()==="yes")?"yes":"no";
-    target.textContent=selectedAnswer===example.correctAnswer?example.yes:example.no;
-}
-function checkAcademyAdvancedExample(kind,answer){
-    const examples={
-        pawn:{correctAnswer:"yes",yes:"Correct. e3 is a legal one-square pawn advance and is next to the intended e4 destination.",no:"Not quite. A legal one-square advance to e3 is eligible when e4 is intended and e3 is clear."},
-        capture:{correctAnswer:"yes",yes:"Correct. Captures can slip too; e5 is a legal nearby pawn move if the square is clear.",no:"Not quite. The alternative does not have to capture. It must be legal and close to the intended destination."},
-        castling:{correctAnswer:"no",yes:"Not quite. Once the king has moved, its castling rights are permanently lost.",no:"Correct. No — a king that has already moved cannot castle later."},
-        promotion:{correctAnswer:"yes",yes:"Correct. Promotion choices include queen, rook, bishop and knight.",no:"Not quite. Knight is one of the four standard promotion choices."},
-        winning:{correctAnswer:"no",yes:"Not quite. No — ordinary checkmate does not end a Mouseslip Chess game. The game is won by capturing the opposing king.",no:"Correct. Ordinary checkmate does not end the game; you must capture the opposing king."},
-        probability:{correctAnswer:"yes",yes:"Correct. The two eligible alternatives are equally likely, so each has a 50% chance.",no:"Not quite. With two equally likely eligible alternatives, each has a 50% chance."}
-    };
-    const example=examples[kind];
+const academyRuleQuestions={
+    rook:{correctAnswer:"yes",correctExplanation:"d5 is on the rook's file and one square from the intended d6 destination. It is a legal mouseslip destination.",incorrectExplanation:"A rook can move along its file. d5 is one square from d6, so it is a legal mouseslip destination."},
+    knight:{correctAnswer:"no",correctExplanation:"A knight cannot slip behind the intended rank direction. d2 goes in the opposite rank direction from the intended move to f6.",incorrectExplanation:"The knight exception prevents slipping in the opposite rank direction. Since the intended move is toward rank 6, d2 is not eligible."},
+    pawn:{correctAnswer:"yes",correctExplanation:"e3 is a legal one-square pawn advance and is next to the intended e4 destination, provided e3 is empty.",incorrectExplanation:"A pawn on its starting square can advance one square to e3 when it is empty. That is a legal nearby destination when e4 is intended."},
+    capture:{correctAnswer:"yes",correctExplanation:"Captures can slip too. e5 is a legal nearby pawn move if the square is clear; the alternative does not have to capture.",incorrectExplanation:"Captures are not exempt from mouseslips. A legal nearby move such as e5 can be eligible even though it does not capture."},
+    castling:{correctAnswer:"no",correctExplanation:"Once the king has moved, its castling rights are permanently lost, so it cannot castle later.",incorrectExplanation:"A king that has already moved cannot castle. Moving back to its starting square does not restore castling rights."},
+    promotion:{correctAnswer:"yes",correctExplanation:"A pawn can promote to a knight. The four standard choices are queen, rook, bishop and knight.",incorrectExplanation:"Knight is one of the four standard promotion choices, alongside queen, rook and bishop."},
+    winning:{correctAnswer:"no",correctExplanation:"Ordinary checkmate does not end a Mouseslip Chess game. The game is won by capturing the opposing king.",incorrectExplanation:"Mouseslip Chess uses king capture as its win condition. Ordinary checkmate alone does not end the game."},
+    probability:{correctAnswer:"yes",correctExplanation:"With two eligible alternative destinations, each has an equal 50% chance of being selected.",incorrectExplanation:"The eligible alternatives are equally likely. With two alternatives, each has a 50% chance."}
+};
+function checkAcademyQuestion(kind,answer){
+    const example=academyRuleQuestions[kind];
     const target=document.getElementById("academy"+kind[0].toUpperCase()+kind.slice(1)+"Answer");
     if(!example||!target)return;
-    const selectedAnswer=(answer===true||String(answer).trim().toLowerCase()==="yes"||String(answer).trim().toLowerCase()==="true")?"yes":"no";
+    const normalized=String(answer).trim().toLowerCase();
+    const selectedAnswer=(answer===true||normalized==="yes"||normalized==="true"||normalized==="legal")?"yes":"no";
     const isCorrect=selectedAnswer===example.correctAnswer;
-    target.textContent=(isCorrect?"✓ Correct! ":"✗ Not quite. ")+(isCorrect?example.yes:example.no);
+    target.textContent=(isCorrect?"✓ Correct! ":"✗ Not quite. ")+(isCorrect?example.correctExplanation:example.incorrectExplanation);
     target.dataset.result=isCorrect?"correct":"incorrect";
     target.classList.toggle("academy-answer-correct",isCorrect);
     target.classList.toggle("academy-answer-incorrect",!isCorrect);
 }
+function checkAcademyExample(kind,answer){checkAcademyQuestion(kind,answer);}
+function checkAcademyAdvancedExample(kind,answer){checkAcademyQuestion(kind,answer);}
 // SURVIVAL, TRAINING AND OPENING PRACTICE
 let survivalRound=0;
 let survivalActive=false;
