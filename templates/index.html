@@ -1644,10 +1644,9 @@ async function handleSquareClick(r,c){
     if(gameOver){moveAnimationPending=false;return}
     const eligible=eligibleSlipDestinations(start,intended,legalSquares);
     const allDestinations=legalSquares.map(move=>move.slice());
-    // Extra Features standard chess puzzles must follow the exact chess solution;
-    // only Mouseslip puzzle types randomise the destination.
-    const slipped=gameMode==="puzzle"&&activeMegaPuzzle?.puzzle_type==="normal_chess"
-        ?intended.slice():chooseSlip(start,intended,legalSquares);
+    // Mouseslip applies to standard chess puzzles too: the random legal
+    // nearby destination is checked against the puzzle's solution on the server.
+    const slipped=chooseSlip(start,intended,legalSquares);
     selectedSquare=null;legalSquares=[];
     window.lastIntendedSquare=squareName(intended[0],intended[1]);
     window.lastSlipDetails={eligible,all:allDestinations};
