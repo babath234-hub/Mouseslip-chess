@@ -1882,7 +1882,7 @@ function boardToStockfishFEN(){
 function getStockfishWorker(){
     if(stockfishReady)return stockfishReady;
     stockfishReady=new Promise((resolve,reject)=>{
-        const worker=new Worker("/static/stockfish-worker.js");
+        const worker=new Worker("/static/stockfish-engine.js");
         stockfishWorker=worker;
         let ready=false,lastEngineMessage="(no response from engine)";
         const startupTimer=setTimeout(()=>{
