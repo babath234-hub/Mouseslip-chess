@@ -3249,11 +3249,11 @@ async function submitMegaPuzzleMove(start,intended,actual){
             promotion:actualPromotion||"q"
         })});
         document.getElementById("megaPuzzleLives").textContent=data.lives_remaining;
-        if(Array.isArray(data.board))board=data.board.map(row=>row.slice());
-        currentTurn=data.side_to_move||activeMegaPuzzle.side_to_move;
         selectedSquare=null;legalSquares=[];gameMoves=[];
-        renderBoard();
         if(data.correct){
+            if(Array.isArray(data.board))board=data.board.map(row=>row.slice());
+            currentTurn=data.side_to_move||activeMegaPuzzle.side_to_move;
+            renderBoard();
             if(data.puzzle_completed){
                 gameOver=true;
                 document.getElementById("gameStatus").textContent="Puzzle solved! Your remaining lives carry over to the next puzzle.";
@@ -3262,9 +3262,17 @@ async function submitMegaPuzzleMove(start,intended,actual){
                 document.getElementById("gameStatus").textContent="Correct move and correct mouseslip. Continue the solution.";
             }
         }else{
+            if(Array.isArray(data.attempted_board))board=data.attempted_board.map(row=>row.slice());
+            currentTurn=data.attempted_side_to_move||currentTurn;
+            renderBoard();
+            document.getElementById("gameStatus").textContent="Incorrect! The mouseslip took your piece to a different square. You lost 1 life.";
+            await new Promise(resolve=>setTimeout(resolve,850));
+            if(Array.isArray(data.board))board=data.board.map(row=>row.slice());
+            currentTurn=data.side_to_move||activeMegaPuzzle.side_to_move;
+            renderBoard();
             document.getElementById("gameStatus").textContent=data.lives_remaining===0
                 ?"No lives remaining. Today's puzzle run is over."
-                :"Incorrect move or mouseslip. You lost 1 life and the puzzle restarted from its original position.";
+                :"The board has reset. Try the move again.";
             if(data.lives_remaining===0)gameOver=true;
         }
     }catch(error){
